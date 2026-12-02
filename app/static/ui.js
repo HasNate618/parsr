@@ -25,6 +25,7 @@
   const docMeta = document.getElementById("doc-meta");
   const docBody = document.getElementById("doc");
   const copyButton = document.getElementById("copy");
+  const deleteButton = document.getElementById("delete");
   const downloadLink = document.getElementById("download");
   const fileInput = document.getElementById("file");
   const dropZone = document.getElementById("drop");
@@ -144,9 +145,21 @@
       date.className = "job-date";
       date.textContent = stamp(job);
 
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "job-delete";
+      remove.dataset.id = job.id;
+      remove.setAttribute("aria-label", `Delete ${job.filename}`);
+      remove.title = "Delete";
+      remove.textContent = "\u00d7";
+      remove.addEventListener("click", (event) => {
+        event.stopPropagation();
+        deleteJob(job.id);
+      });
+
       button.append(name, state, date);
       button.addEventListener("click", () => selectJob(job.id));
-      item.append(button);
+      item.append(button, remove);
       jobsList.append(item);
     }
     if (focusedId) {
@@ -508,6 +521,10 @@
     upload(blob, name);
   }
 
+  function focusedJobId() {
+    return document.activeElement?.closest?.(".job-link")?.dataset?.id || "";
+  }
+
   function jobButtons() {
     return [...jobsList.querySelectorAll(".job-link")];
   }
@@ -527,12 +544,15 @@
   }
 
   function focusPage() {
-    /* Land on a real control so the focus ring stays small and useful. */
-    if (!docHead.hidden) {
-      copyButton.focus({ preventScroll: true });
-      return;
-    }
+    /* The pane is a scroll target, not a control: focus it silently so the page
+       reads as unchanged and only the j/k motion tells you where you are. */
     sheet.focus({ preventScroll: true });
+  }
+
+  function scrollStep() {
+    /* A little over a paragraph, so held-down j/k still feels quick but a
+       single press never skips a whole screen of reading. */
+    return Math.min(180, Math.max(96, Math.round(sheet.clientHeight * 0.15)));
   }
 
   function focusJob(jobId) {
@@ -552,6 +572,30 @@
     if (!next) return;
     next.focus();
     next.click();
+  }
+
+  async function deleteJob(jobId) {
+    if (!jobId) return;
+    const index = jobButtons().findIndex((button) => button.dataset.id === jobId);
+    const wasOpen = jobId === activeId;
+    try {
+      const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`, { method: "DELETE" });
+      if (!response.ok && response.status !== 404) throw new Error(String(response.status));
+    } catch {
+      note("That document could not be deleted.", "It may already be gone; refresh the list.");
+      return;
+    }
+    if (wasOpen) {
+      activeId = "";
+      activeJob = null;
+      activeMarkdown = "";
+      history.pushState({}, "", "/");
+      showEmpty();
+    }
+    await refreshJobs();
+    const next = jobButtons()[Math.min(Math.max(index, 0), jobButtons().length - 1)];
+    if (next) next.focus();
+    else rail.focus({ preventScroll: true });
   }
 
   function closeDocument() {
@@ -603,16 +647,20 @@
       case "j":
         event.preventDefault();
         if (inRail()) stepJob(1);
-        else sheet.scrollBy({ top: 88, behavior: "smooth" });
+        else sheet.scrollBy({ top: scrollStep(), behavior: "smooth" });
         break;
       case "k":
         event.preventDefault();
         if (inRail()) stepJob(-1);
-        else sheet.scrollBy({ top: -88, behavior: "smooth" });
+        else sheet.scrollBy({ top: -scrollStep(), behavior: "smooth" });
         break;
       case "h":
         event.preventDefault();
         focusActiveJob();
+        break;
+      case "x":
+        event.preventDefault();
+        deleteJob(focusedJobId() || activeId);
         break;
       case "l":
         event.preventDefault();
@@ -672,6 +720,7 @@
       fileInput.value = "";
     });
     copyButton.addEventListener("click", copyMarkdown);
+  deleteButton.addEventListener("click", () => deleteJob(activeId));
 
     document.addEventListener("dragenter", (event) => {
       event.preventDefault();

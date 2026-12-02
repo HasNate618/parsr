@@ -48,6 +48,7 @@ SHELL = """<!DOCTYPE html>
       <div class="doc-actions">
         <button type="button" id="copy" class="text-button">Copy markdown</button>
         <a id="download" class="solid-button" href="#" download>Download .md</a>
+        <button type="button" id="delete" class="text-button danger">Delete</button>
       </div>
     </header>
     <article id="doc" class="doc" aria-live="polite"></article>
@@ -62,6 +63,7 @@ SHELL = """<!DOCTYPE html>
       <dt><kbd>u</kbd></dt><dd>Choose a file to parse</dd>
       <dt><kbd>c</kbd></dt><dd>Copy the markdown</dd>
       <dt><kbd>d</kbd></dt><dd>Download the markdown</dd>
+      <dt><kbd>x</kbd></dt><dd>Delete the focused document and its result</dd>
       <dt><kbd>g</kbd> <kbd>G</kbd></dt><dd>Top or bottom of the page</dd>
       <dt><kbd>r</kbd></dt><dd>Refresh the list</dd>
       <dt><kbd>q</kbd></dt><dd>Close the document</dd>

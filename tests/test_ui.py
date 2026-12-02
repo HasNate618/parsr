@@ -194,7 +194,24 @@ async def test_panes_do_not_draw_a_full_height_focus_ring(client):
     css = (await client.get("/static/index.css")).text
     assert "#rail:focus-visible" in css and "#sheet:focus-visible" in css
     script = (await client.get("/static/ui.js")).text
-    assert "copyButton.focus({ preventScroll: true })" in script  # l lands on a control
+    # l focuses the pane itself, and the pane draws no ring, so nothing lights up
+    assert 'sheet.focus({ preventScroll: true })' in script
+    assert "copyButton.focus" not in script
+
+
+async def test_j_and_k_scroll_by_a_screen_share_not_a_fixed_nudge(client):
+    script = (await client.get("/static/ui.js")).text
+    assert "function scrollStep()" in script
+    assert "sheet.clientHeight * 0.15" in script
+    assert "sheet.scrollBy({ top: scrollStep()" in script
+    assert "sheet.scrollBy({ top: -scrollStep()" in script
+
+
+async def test_panes_reserve_a_scrollbar_gutter_and_a_wider_measure(client):
+    css = (await client.get("/static/index.css")).text
+    assert "scrollbar-gutter: stable" in css
+    assert "--measure: 78ch" in css
+    assert "calc(var(--measure)" in css
 
 
 async def test_a_new_upload_takes_keyboard_focus(client):
@@ -212,6 +229,22 @@ async def test_reading_state_is_centred_and_animated(client):
     assert 'inner.append(dots())' not in script  # built through the helper
     assert "heading.append(dots())" in script
     assert 'sweep.className = "sweep"' in script
+
+
+async def test_each_row_and_the_open_document_can_be_deleted(client):
+    shell = (await client.get("/")).text
+    script = (await client.get("/static/ui.js")).text
+    css = (await client.get("/static/index.css")).text
+    assert 'id="delete"' in shell
+    assert 'job-delete' in script
+    assert 'method: "DELETE"' in script
+    assert 'case "x":' in script
+    assert ".job-delete" in css
+
+
+async def test_delete_is_listed_in_the_keyboard_sheet(client):
+    shell = (await client.get("/")).text
+    assert "<kbd>x</kbd>" in shell
 
 
 async def test_ui_js_polls_only_while_something_is_processing(client):

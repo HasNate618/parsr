@@ -226,6 +226,53 @@ async def test_download_filename_cannot_break_the_header(client):
     assert "filename*=UTF-8''" in header
 
 
+async def test_delete_removes_the_job_and_its_result(client):
+    job_id = await completed_job(client)
+    assert (await client.get(f"/api/jobs/{job_id}/content")).status_code == 200
+
+    response = await client.delete(f"/api/jobs/{job_id}")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert (await client.get(f"/api/jobs/{job_id}")).status_code == 404
+    assert (await client.get(f"/api/jobs/{job_id}/content")).status_code == 404
+    assert job_id not in [job["id"] for job in (await client.get("/api/jobs")).json()]
+
+
+async def test_delete_of_an_unknown_or_malformed_job_is_404(client):
+    assert (await client.delete("/api/jobs/0123456789ab")).status_code == 404
+    assert (await client.delete("/api/jobs/../../../etc")).status_code == 404
+
+
+async def test_delete_cancels_a_job_that_is_still_running(tmp_path):
+    settings = make_settings(tmp_path)
+    app = create_app(settings)
+
+    class SlowParse:
+        async def parse_image(self, image: bytes, mime: str = "image/jpeg") -> str:
+            await asyncio.sleep(30)
+            return "never"
+
+        async def aclose(self) -> None:
+            return None
+
+    async with LifespanManager(app):
+        app.state.parse_client = SlowParse()
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.post(
+                "/parse", files={"file": ("slow.pdf", make_pdf(1), "application/pdf")}
+            )
+            job_id = response.json()["job_id"]
+            await asyncio.sleep(0.15)
+            assert (await client.get(f"/api/jobs/{job_id}")).json()["status"] == "processing"
+
+            assert (await client.delete(f"/api/jobs/{job_id}")).status_code == 204
+
+            assert (await client.get(f"/api/jobs/{job_id}")).status_code == 404
+            assert not (app.state.store.root / job_id).exists()
+
+
 async def test_health_reports_configuration(client):
     assert (await client.get("/health")).json() == {
         "status": "ok",

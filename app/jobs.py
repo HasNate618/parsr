@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import re
 import time
 import uuid
@@ -113,6 +114,17 @@ class JobStore:
             return (self._dir(job_id) / "output.md").read_text(encoding="utf-8")
         except (OSError, ValueError):
             return None
+
+    def delete(self, job_id: str) -> bool:
+        """Remove a job's directory and everything in it. False if it was absent."""
+        try:
+            directory = self._dir(job_id)
+        except ValueError:
+            return False
+        if not directory.is_dir():
+            return False
+        shutil.rmtree(directory, ignore_errors=True)
+        return not directory.exists()
 
     def complete(self, job: Job, doc: ExtractedDoc, elapsed_seconds: float) -> Job:
         self.write_content(job.id, doc.markdown)

@@ -94,6 +94,14 @@ a drop and the whole page accepts a paste. Each job row carries its state and
 timestamp. Page breaks render as a hairline across the measure with the page
 number, and the engine that read that page, set in the outer margin.
 
+Each row carries a `×` that appears on hover or keyboard focus (always dimly
+visible where there is no pointer), and the open document has a Delete beside
+Download; `x` acts on the focused row. Deletion is immediate, with no
+confirmation and no undo — the store removes the directory, so the status and
+the markdown go together. A running job is cancelled before its directory is
+removed, and the handler waits for that cancellation to land, otherwise the
+task's own failure write would recreate the directory it just lost.
+
 Under 900px the rail and the sheet become alternating screens (`data-view` on
 `body`): the list, or the document with *Back to documents*. The folio moves
 inline.

@@ -111,3 +111,20 @@ def test_long_filenames_are_capped(tmp_path):
     store = JobStore(tmp_path)
     job = store.create("x" * 500 + ".pdf", 1)
     assert len(job.filename) == 255
+
+
+def test_delete_removes_the_directory_and_its_output(tmp_path):
+    store = JobStore(tmp_path)
+    job = store.create("gone.pdf", 12)
+    store.write_content(job.id, "# gone")
+
+    assert store.delete(job.id) is True
+    assert store.get(job.id) is None
+    assert store.read_content(job.id) is None
+    assert not (store.root / job.id).exists()
+
+
+def test_delete_of_something_that_is_not_there_is_false(tmp_path):
+    store = JobStore(tmp_path)
+    assert store.delete("0123456789ab") is False
+    assert store.delete("../escape") is False

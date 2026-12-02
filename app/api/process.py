@@ -9,7 +9,7 @@ import re
 import time
 from urllib.parse import quote
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import Response, APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from app.extract.base import ExtractorError, TooManyPages, UnsupportedType
@@ -64,6 +64,7 @@ async def parse(request: Request, file: UploadFile = File(...)) -> JSONResponse:
         raise HTTPException(400, detail="empty file")
     job = request.app.state.store.create(file.filename or "document", len(body))
     task = asyncio.create_task(_run_job(request.app, job, body))
+    task.job_id = job.id
     tasks: set = request.app.state.tasks
     tasks.add(task)
     task.add_done_callback(tasks.discard)
@@ -97,6 +98,24 @@ async def get_job(request: Request, job_id: str) -> JSONResponse:
     if job is None:
         raise HTTPException(404, detail="job not found")
     return JSONResponse(job.to_dict())
+
+
+@router.delete("/api/jobs/{job_id}", status_code=204)
+async def delete_job(request: Request, job_id: str) -> Response:
+    """Drop the job and its output. A running job is cancelled first, so it
+    cannot write a fresh job file into the directory we are about to remove."""
+    store = request.app.state.store
+    if store.get(job_id) is None:
+        raise HTTPException(404, detail="job not found")
+
+    for task in list(request.app.state.tasks):
+        if getattr(task, "job_id", None) == job_id:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    if not store.delete(job_id):
+        raise HTTPException(404, detail="job not found")
+    return Response(status_code=204)
 
 
 @router.get("/api/jobs/{job_id}/content")

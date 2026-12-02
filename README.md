@@ -34,6 +34,7 @@ is by magic bytes, so a DOCX named `.pdf` still takes the DOCX path.
 | `GET` | `/api/jobs/{id}` | one job's status and metadata |
 | `GET` | `/api/jobs/{id}/content` | `{"content": "<markdown>"}` |
 | `GET` | `/api/jobs/{id}/download` | `<name>.md` attachment |
+| `DELETE` | `/api/jobs/{id}` | `204`; removes the job, its status and its markdown |
 | `GET` | `/health` | `{"status","model","max_pages","concurrency"}` |
 | `GET` | `/` | dashboard: upload, live job list, reading view, copy, download |
 
@@ -45,10 +46,15 @@ is by magic bytes, so a DOCX named `.pdf` still takes the DOCX path.
 | `h` / `l` | move to the document list, or back to the page |
 | `u` | choose a file |
 | `c` / `d` | copy or download the markdown |
+| `x` | delete the focused document and its result |
 | `g` / `G` | top or bottom of the page |
 | `r` | refresh the list |
 | `q` | close the document |
 | `?` | the full list |
+
+Deleting is immediate and there is no undo: the row's `×` and the document's
+Delete button remove the job directory with the status and the markdown in it.
+A job that is still running is cancelled first.
 
 Paste text, a spreadsheet selection, a web page fragment or an image with
 `Ctrl/Cmd+V` anywhere on the page; drop a file anywhere too. On a phone the list

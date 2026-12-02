@@ -1,4 +1,4 @@
-/* docparse — a dark desk with the extracted document as a sheet on it. */
+/* parsr — a dark desk with the extracted document as a sheet on it. */
 
 :root {
   --desk: #0f1113;
@@ -12,6 +12,8 @@
   --font-ui: "Archivo", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-doc: "Newsreader", ui-serif, Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --measure: 78ch;
+  --rail-width: 264px;
 }
 
 *,
@@ -28,7 +30,7 @@ body {
 body {
   margin: 0;
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
   grid-template-rows: 56px minmax(0, 1fr);
   background: var(--desk);
   color: var(--ink);
@@ -130,12 +132,54 @@ body {
   padding: 0 12px 16px;
 }
 
+.jobs li {
+  position: relative;
+}
+
+/* The row's delete control only shows when you are on that row, so the list
+   stays quiet; on a touch screen there is no hover, so it stays visible. */
+.job-delete {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--dim);
+  font: 400 15px/1 var(--font-ui);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 120ms ease-out, color 120ms ease-out, background 120ms ease-out;
+}
+
+.jobs li:hover .job-delete,
+.jobs li:focus-within .job-delete,
+.job-delete:focus-visible {
+  opacity: 1;
+}
+
+.job-delete:hover {
+  background: #22262c;
+  color: var(--fail);
+}
+
+@media (hover: none) {
+  .job-delete {
+    opacity: 0.55;
+  }
+}
+
 .job-link {
   position: relative;
   display: block;
   width: 100%;
   margin-bottom: 2px;
-  padding: 10px 12px 11px;
+  padding: 10px 30px 11px 12px;
   overflow: hidden;
   border: 0;
   border-radius: 3px;
@@ -221,8 +265,34 @@ body {
   background: var(--sheet);
 }
 
+/* Both panes scroll; reserve the bar so nothing reflows when it appears. */
+#rail,
+#sheet {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #2e333a transparent;
+}
+
+#rail::-webkit-scrollbar,
+#sheet::-webkit-scrollbar {
+  width: 11px;
+}
+
+#rail::-webkit-scrollbar-thumb,
+#sheet::-webkit-scrollbar-thumb {
+  background: #2e333a;
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 6px;
+}
+
+#rail::-webkit-scrollbar-track,
+#sheet::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 .sheet-inner {
-  max-width: calc(68ch + 2.5rem + 8rem + 6rem);
+  max-width: calc(var(--measure) + 2.5rem + 8rem + 6rem);
   margin-inline: auto;
   padding: 0 48px 120px;
   font-family: var(--font-doc);
@@ -245,7 +315,7 @@ body {
 }
 
 .doc-meta {
-  max-width: 68ch;
+  max-width: var(--measure);
   margin: 8px 0 0;
   color: var(--dim);
   font-size: 13px;
@@ -269,6 +339,10 @@ body {
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 4px;
+}
+
+.text-button.danger:hover {
+  color: var(--fail);
 }
 
 .text-button:hover {
@@ -295,7 +369,7 @@ body {
 
 .page {
   display: grid;
-  grid-template-columns: minmax(0, 68ch) 8rem;
+  grid-template-columns: minmax(0, var(--measure)) 8rem;
   grid-template-rows: 1px auto;
   column-gap: 2.5rem;
 }
