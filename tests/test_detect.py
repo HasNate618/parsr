@@ -48,8 +48,18 @@ def test_legacy_office_is_detected():
     assert detect_type(data, "deck.ppt") is DocumentType.LEGACY_OFFICE
 
 
-def test_jpeg_magic():
-    assert sniff_magic(b"\xff\xd8\xff\xe0\x00\x10JFIF") is DocumentType.JPEG
+def test_image_magics_are_all_images():
+    assert sniff_magic(b"\xff\xd8\xff\xe0\x00\x10JFIF") is DocumentType.IMAGE
+    assert sniff_magic(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32) is DocumentType.IMAGE
+    assert sniff_magic(b"GIF89a" + b"\x00" * 16) is DocumentType.IMAGE
+    assert sniff_magic(b"RIFF\x24\x00\x00\x00WEBPVP8 ") is DocumentType.IMAGE
+    assert sniff_magic(b"II*\x00" + b"\x00" * 16) is DocumentType.IMAGE
+    assert sniff_magic(b"BM" + b"\x00" * 16) is DocumentType.IMAGE
+
+
+def test_image_extensions_are_images():
+    for name in ("shot.png", "pic.webp", "scan.tiff", "clip.gif", "art.bmp"):
+        assert detect_type(b"not really an image", name) is DocumentType.IMAGE
 
 
 def test_html_sniff_and_extension_fallback():
@@ -64,7 +74,7 @@ def test_unsuffixed_utf8_is_text():
 
 
 def test_binary_garbage_is_unknown():
-    assert detect_type(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32, "shot.png") is DocumentType.UNKNOWN
+    assert detect_type(b"\x00\x01\x02\x03" + b"\xff" * 32, "blob.bin") is DocumentType.UNKNOWN
 
 
 def test_empty_body_is_unknown():

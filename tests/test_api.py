@@ -106,9 +106,22 @@ async def test_empty_body_is_400(client):
     assert (await client.put("/process", content=b"")).status_code == 400
 
 
-async def test_unsupported_type_is_415(client):
+async def test_png_is_accepted_and_read_by_parse(client):
+    from PIL import Image
+    import io as _io
+
+    buffer = _io.BytesIO()
+    Image.new("RGB", (30, 12), "white").save(buffer, format="PNG")
     response = await client.put(
-        "/process", content=b"\x89PNG\r\n\x1a\n" + b"\x00" * 32, headers={"X-Filename": "a.png"}
+        "/process", content=buffer.getvalue(), headers={"X-Filename": "a.png"}
+    )
+    assert response.status_code == 200
+    assert response.json()["metadata"]["engine"] == "parse"
+
+
+async def test_unsupported_binary_is_415(client):
+    response = await client.put(
+        "/process", content=b"\x00\x01\x02\x03" + b"\xff" * 32, headers={"X-Filename": "blob.bin"}
     )
     assert response.status_code == 415
 

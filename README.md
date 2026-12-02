@@ -1,4 +1,4 @@
-# docparse
+# parsr
 
 One HTTP service that turns documents into clean, GitHub-flavoured markdown for
 RAG ingestion and agent consumption, with extraction metadata that says exactly
@@ -12,7 +12,7 @@ already call, so existing consumers need no change.
 | Input | Extractor | Page metadata |
 |---|---|---|
 | PDF | Cohere Parse v5.0 per page, PyMuPDF per-page fallback | one entry per page, engine `parse` / `pymupdf` / `failed` |
-| JPEG | Cohere Parse v5.0 | one page, engine `parse` |
+| JPEG, PNG, WebP, GIF, TIFF, BMP | converted to JPEG, then Cohere Parse v5.0 | one page, engine `parse` |
 | DOCX | python-docx (document order), mammoth fallback | one page, engine `python-docx` / `mammoth` |
 | PPTX | python-pptx, one section per slide | one page, engine `python-pptx` |
 | HTML | trafilatura main-content extraction | one page, engine `trafilatura` / `html-fallback` |
@@ -37,6 +37,24 @@ is by magic bytes, so a DOCX named `.pdf` still takes the DOCX path.
 | `GET` | `/health` | `{"status","model","max_pages","concurrency"}` |
 | `GET` | `/` | dashboard: upload, live job list, reading view, copy, download |
 
+## Keyboard
+
+| Key | Does |
+|---|---|
+| `j` / `k` | next or previous document in the list, or scroll the page |
+| `h` / `l` | move to the document list, or back to the page |
+| `u` | choose a file |
+| `c` / `d` | copy or download the markdown |
+| `g` / `G` | top or bottom of the page |
+| `r` | refresh the list |
+| `q` | close the document |
+| `?` | the full list |
+
+Paste text, a spreadsheet selection, a web page fragment or an image with
+`Ctrl/Cmd+V` anywhere on the page; drop a file anywhere too. On a phone the list
+and the document are separate screens, with *Back to documents* at the top of
+the document.
+
 Status codes: `200` ok, `202` accepted, `400` empty body, `413` over the page
 cap, `415` unsupported type, `500` extractor failure.
 
@@ -44,7 +62,7 @@ cap, `415` unsupported type, `500` extractor failure.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `CO_API_KEY` | (required for PDF/JPEG) | Cohere API key |
+| `CO_API_KEY` | (required for PDF/images) | Cohere API key |
 | `PARSE_MODEL` | `parse-v5.0` | Cohere Parse model |
 | `MAX_PAGES` | `200` | PDF page cap |
 | `PARSE_CONCURRENCY` | `20` | concurrent Cohere calls, process-wide |
@@ -104,7 +122,7 @@ app/static/         stylesheet, client script, fonts, vendored marked
 
 Design decisions and the reasoning behind them: `DESIGN.md`. Original brief:
 `REQUIREMENTS.md`. Implementation plan:
-`docs/superpowers/plans/2026-12-01-docparse.md`.
+`docs/superpowers/plans/2026-12-01-docparse.md` (historical).
 
 ## Homelab handover
 

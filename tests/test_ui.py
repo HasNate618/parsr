@@ -65,8 +65,47 @@ async def test_root_renders_the_shell(client):
     assert 'data-initial-job=""' in html
 
 
-async def test_shell_carries_the_model_and_page_limit(client):
-    assert "parse-v5.0, up to 200 pages" in (await client.get("/")).text
+async def test_wordmark_is_parsr(client):
+    html = (await client.get("/")).text
+    assert '<h1 class="wordmark">parsr</h1>' in html
+    assert "<title>parsr</title>" in html
+
+
+async def test_header_no_longer_shows_the_model_or_page_limit(client):
+    html = (await client.get("/")).text
+    assert "parse-v5.0, up to 200 pages" not in html
+    assert 'class="spec"' not in html
+
+
+async def test_upload_control_is_one_button_with_an_icon_and_short_label(client):
+    html = (await client.get("/")).text
+    assert 'id="drop"' in html and 'class="drop"' in html
+    assert 'class="drop-icon"' in html
+    assert "Upload file" in html
+    assert "Drop a file, paste from the clipboard" not in html
+    assert "Add a document" not in html
+
+
+async def test_narrow_layout_shows_the_list_or_the_document(client):
+    css = (await client.get("/static/index.css")).text
+    script = (await client.get("/static/ui.js")).text
+    assert 'body[data-view="list"] #sheet' in css
+    assert 'body[data-view="doc"] #rail' in css
+    assert "function setView(" in script
+    assert "setView(\"doc\")" in script and "setView(\"list\")" in script
+
+
+async def test_document_has_a_way_back_to_the_list(client):
+    html = (await client.get("/")).text
+    assert 'id="back"' in html and "Back to documents" in html
+    assert 'backButton.addEventListener("click", closeDocument)' in (await client.get("/static/ui.js")).text
+
+
+async def test_keyboard_help_lists_the_shortcuts(client):
+    html = (await client.get("/")).text
+    assert 'id="keys"' in html
+    for key in ("<kbd>j</kbd>", "<kbd>k</kbd>", "<kbd>h</kbd>", "<kbd>l</kbd>", "<kbd>u</kbd>", "<kbd>c</kbd>", "<kbd>d</kbd>", "<kbd>q</kbd>", "<kbd>?</kbd>"):
+        assert key in html
 
 
 async def test_job_page_embeds_the_job_id(client):
@@ -122,6 +161,59 @@ async def test_ui_js_turns_image_references_into_captions(client):
     assert 'class="figure"' in script
 
 
+async def test_ui_js_wires_vim_keys(client):
+    script = (await client.get("/static/ui.js")).text
+    assert 'addEventListener("keydown"' in script
+    for key in ('case "j"', 'case "k"', 'case "h"', 'case "l"', 'case "u"', 'case "c"', 'case "d"', 'case "g"', 'case "G"', 'case "r"', 'case "q"', 'case "?"'):
+        assert key in script
+    assert "event.metaKey || event.ctrlKey || event.altKey" in script  # never steal browser shortcuts
+
+
+async def test_rail_keeps_keyboard_focus_across_rerenders(client):
+    script = (await client.get("/static/ui.js")).text
+    assert "focusedId" in script
+    assert "dataset.id" in script
+
+
+async def test_rail_rows_show_a_date(client):
+    script = (await client.get("/static/ui.js")).text
+    assert "job-date" in script
+    assert "toLocaleDateString" in script
+
+
+async def test_running_job_has_an_animation(client):
+    script = (await client.get("/static/ui.js")).text
+    css = (await client.get("/static/index.css")).text
+    assert 'button.className = `job-link ${job.status}`' in script
+    assert "@keyframes sweep" in css
+    assert ".job-link.processing::after" in css
+    assert "prefers-reduced-motion" in css
+
+
+async def test_panes_do_not_draw_a_full_height_focus_ring(client):
+    css = (await client.get("/static/index.css")).text
+    assert "#rail:focus-visible" in css and "#sheet:focus-visible" in css
+    script = (await client.get("/static/ui.js")).text
+    assert "copyButton.focus({ preventScroll: true })" in script  # l lands on a control
+
+
+async def test_a_new_upload_takes_keyboard_focus(client):
+    script = (await client.get("/static/ui.js")).text
+    assert "function focusJob(" in script
+    assert "focusJob(job_id)" in script
+
+
+async def test_reading_state_is_centred_and_animated(client):
+    css = (await client.get("/static/index.css")).text
+    script = (await client.get("/static/ui.js")).text
+    assert "place-items: center" in css
+    assert "@keyframes pulse" in css
+    assert ".dots span" in css
+    assert 'inner.append(dots())' not in script  # built through the helper
+    assert "heading.append(dots())" in script
+    assert 'sweep.className = "sweep"' in script
+
+
 async def test_ui_js_polls_only_while_something_is_processing(client):
     script = (await client.get("/static/ui.js")).text
     assert '"processing"' in script
@@ -148,8 +240,9 @@ async def test_ui_js_converts_spreadsheet_pastes_to_csv(client):
     assert 'timestampName("csv")' in script
 
 
-async def test_rail_mentions_pasting(client):
-    assert "paste text or an image" in (await client.get("/")).text
+async def test_upload_button_still_advertises_drop_and_paste(client):
+    html = (await client.get("/")).text
+    assert 'title="Upload a file, drop one anywhere, or paste"' in html
 
 
 async def test_old_ui_js_path_still_serves_the_script(client):

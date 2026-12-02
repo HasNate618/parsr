@@ -22,7 +22,7 @@ class DocumentType(StrEnum):
     PPTX = "pptx"
     LEGACY_OFFICE = "legacy-office"
     HTML = "html"
-    JPEG = "jpeg"
+    IMAGE = "image"
     TEXT = "txt"
     MARKDOWN = "md"
     CSV = "csv"
@@ -38,8 +38,14 @@ _EXTENSION_TYPES: dict[str, DocumentType] = {
     ".xls": DocumentType.LEGACY_OFFICE,
     ".html": DocumentType.HTML,
     ".htm": DocumentType.HTML,
-    ".jpg": DocumentType.JPEG,
-    ".jpeg": DocumentType.JPEG,
+    ".jpg": DocumentType.IMAGE,
+    ".jpeg": DocumentType.IMAGE,
+    ".png": DocumentType.IMAGE,
+    ".webp": DocumentType.IMAGE,
+    ".gif": DocumentType.IMAGE,
+    ".tif": DocumentType.IMAGE,
+    ".tiff": DocumentType.IMAGE,
+    ".bmp": DocumentType.IMAGE,
     ".md": DocumentType.MARKDOWN,
     ".markdown": DocumentType.MARKDOWN,
     ".csv": DocumentType.CSV,
@@ -52,8 +58,8 @@ def sniff_magic(data: bytes) -> DocumentType | None:
     head = data[:1024]
     if head.startswith(b"%PDF-"):
         return DocumentType.PDF
-    if head.startswith(b"\xff\xd8\xff"):
-        return DocumentType.JPEG
+    if _looks_like_image(head):
+        return DocumentType.IMAGE
     if head.startswith(b"PK\x03\x04"):
         return _sniff_ooxml(data)
     if head.startswith(OLE_MAGIC):
@@ -74,6 +80,23 @@ def detect_type(data: bytes, filename: str | None) -> DocumentType:
     if _is_utf8_text(data):
         return DocumentType.TEXT
     return DocumentType.UNKNOWN
+
+
+def _looks_like_image(head: bytes) -> bool:
+    """Raster formats Pillow can turn into the JPEG Parse wants."""
+    if head.startswith(b"\xff\xd8\xff"):  # JPEG
+        return True
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):  # PNG
+        return True
+    if head.startswith((b"GIF87a", b"GIF89a")):
+        return True
+    if head.startswith(b"RIFF") and head[8:12] == b"WEBP":
+        return True
+    if head.startswith((b"II*\x00", b"MM\x00*")):  # TIFF
+        return True
+    if head.startswith(b"BM"):  # BMP
+        return True
+    return False
 
 
 def _sniff_ooxml(data: bytes) -> DocumentType | None:

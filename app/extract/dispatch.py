@@ -29,7 +29,7 @@ async def extract(
     match doc_type:
         case DocumentType.PDF:
             return await extract_pdf(data, settings, client)
-        case DocumentType.JPEG:
+        case DocumentType.IMAGE:
             return await extract_image(data, settings, client)
         case DocumentType.DOCX:
             return await asyncio.to_thread(extract_docx, data)

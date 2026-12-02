@@ -14,7 +14,7 @@ from app.cohere import ParseClient
 from app.config import Settings, get_settings
 from app.jobs import JobStore
 
-logger = logging.getLogger("docparse")
+logger = logging.getLogger("parsr")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -32,7 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             await app.state.parse_client.aclose()
 
-    app = FastAPI(title="docparse", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="parsr", version="0.1.0", lifespan=lifespan)
     app.state.settings = resolved
     app.state.store = JobStore(resolved.jobs_dir)
     app.state.parse_client = None

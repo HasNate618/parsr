@@ -27,7 +27,12 @@
   const copyButton = document.getElementById("copy");
   const downloadLink = document.getElementById("download");
   const fileInput = document.getElementById("file");
-  const browseButton = document.getElementById("browse");
+  const dropZone = document.getElementById("drop");
+  const dropLabel = dropZone.querySelector(".drop-lead");
+  const keysOverlay = document.getElementById("keys");
+  const backButton = document.getElementById("back");
+  const DROP_LABEL = dropLabel.textContent;
+  const narrow = window.matchMedia("(max-width: 900px)");
 
   let activeId = sheet.dataset.initialJob || "";
   let activeJob = null;
@@ -59,6 +64,12 @@
     return response.json();
   }
 
+  /* Narrow screens show the list or the document, never both. */
+  function setView(view) {
+    if (narrow.matches) document.body.dataset.view = view;
+    else delete document.body.dataset.view;
+  }
+
   function engineLabel(engine) {
     return ENGINE_LABELS[engine] || engine || "unknown engine";
   }
@@ -70,6 +81,13 @@
 
   function pageWord(count) {
     return count === 1 ? "1 page" : `${count} pages`;
+  }
+
+  function stamp(job) {
+    const when = new Date(job.created_at * 1000);
+    const date = when.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    const time = when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    return `${date}, ${time}`;
   }
 
   function stateText(job) {
@@ -101,6 +119,9 @@
   }
 
   function renderRail(jobs) {
+    /* The rail re-renders on every poll and on every selection; keep the
+       keyboard where the person left it. */
+    const focusedId = document.activeElement?.closest?.(".job-link")?.dataset?.id;
     jobsList.replaceChildren();
     railEmpty.hidden = jobs.length > 0;
     for (const job of jobs) {
@@ -108,6 +129,7 @@
       const button = document.createElement("button");
       button.type = "button";
       button.className = `job-link ${job.status}`;
+      button.dataset.id = job.id;
       if (job.id === activeId) button.setAttribute("aria-current", "true");
 
       const name = document.createElement("span");
@@ -118,10 +140,17 @@
       state.className = "job-state";
       state.textContent = stateText(job);
 
-      button.append(name, state);
+      const date = document.createElement("span");
+      date.className = "job-date";
+      date.textContent = stamp(job);
+
+      button.append(name, state, date);
       button.addEventListener("click", () => selectJob(job.id));
       item.append(button);
       jobsList.append(item);
+    }
+    if (focusedId) {
+      jobsList.querySelector(`.job-link[data-id="${focusedId}"]`)?.focus({ preventScroll: true });
     }
   }
 
@@ -152,28 +181,55 @@
     }, 2000);
   }
 
-  function note(title, body) {
+  function dots() {
+    const holder = document.createElement("span");
+    holder.className = "dots";
+    holder.setAttribute("aria-hidden", "true");
+    holder.append(document.createElement("span"), document.createElement("span"), document.createElement("span"));
+    return holder;
+  }
+
+  function note(title, body, options = {}) {
+    const { reading = false } = options;
     const wrapper = document.createElement("div");
-    wrapper.className = "sheet-note";
-    const heading = document.createElement("strong");
+    wrapper.className = "sheet-state";
+    if (reading) wrapper.dataset.state = "working";
+
+    const inner = document.createElement("div");
+    inner.className = "sheet-state-inner";
+
+    const heading = document.createElement("p");
+    heading.className = "sheet-state-title";
     heading.textContent = title;
-    wrapper.append(heading);
+    if (reading) heading.append(dots());
+    inner.append(heading);
+
     if (body) {
-      const text = document.createElement("span");
+      const text = document.createElement("p");
+      text.className = "sheet-state-body";
       text.textContent = body;
-      wrapper.append(text);
+      inner.append(text);
     }
+
+    if (reading) {
+      const sweep = document.createElement("div");
+      sweep.className = "sweep";
+      inner.append(sweep);
+    }
+
+    wrapper.append(inner);
     docBody.replaceChildren(wrapper);
   }
 
   function showEmpty() {
     docHead.hidden = true;
+    setView("list");
     const wrapper = document.createElement("div");
     wrapper.className = "sheet-empty";
     wrapper.textContent =
-      "Nothing open yet. Choose a document on the left, or drop a file anywhere on this page.";
+      "Nothing open yet. Choose a document on the left, or drop a file anywhere on this page. Press ? for the keys.";
     docBody.replaceChildren(wrapper);
-    document.title = "parse";
+    document.title = "parsr";
   }
 
   /* Split on the page markers the service emits, keeping each page's number. */
@@ -200,6 +256,7 @@
 
   function renderDocument(job, markdown) {
     docHead.hidden = false;
+    setView("doc");
     docName.textContent = job.filename;
     docMeta.textContent = metaSentence(job);
 
@@ -244,7 +301,7 @@
     docBody.classList.remove("doc-in");
     void docBody.offsetWidth;
     docBody.classList.add("doc-in");
-    document.title = `${job.filename} · parse`;
+    document.title = `${job.filename} · parsr`;
   }
 
   function escapeHtml(text) {
@@ -268,19 +325,24 @@
       activeJob = null;
       docHead.hidden = true;
       note("That job is gone.", error.message);
+      setView("doc");
       return;
     }
     activeJob = job;
 
     if (job.status === "processing") {
       docHead.hidden = true;
-      note("Reading the document.", "The text appears here as soon as extraction finishes.");
+      note("Reading the document.", "The text appears here as soon as extraction finishes.", {
+        reading: true,
+      });
+      setView("doc");
       schedulePoll();
       return;
     }
     if (job.status === "failed") {
       docHead.hidden = true;
       note("This document could not be read.", job.error || "The extractor failed.");
+      setView("doc");
       return;
     }
 
@@ -290,6 +352,7 @@
     } catch (error) {
       docHead.hidden = true;
       note("The text is not available.", error.message);
+      setView("doc");
       return;
     }
     activeMarkdown = content;
@@ -334,10 +397,13 @@
     const form = new FormData();
     form.append("file", file, name || file.name || "pasted");
     docHead.hidden = true;
-    note(`Uploading ${file.name}.`, "Extraction starts as soon as the upload finishes.");
+    note(`Uploading ${file.name}.`, "Extraction starts as soon as the upload finishes.", {
+      reading: true,
+    });
     try {
       const { job_id } = await fetchJson("/parse", { method: "POST", body: form });
       await selectJob(job_id);
+      focusJob(job_id);
     } catch (error) {
       note("That upload failed.", error.message);
     }
@@ -442,9 +508,165 @@
     upload(blob, name);
   }
 
+  function jobButtons() {
+    return [...jobsList.querySelectorAll(".job-link")];
+  }
+
+  function inRail() {
+    return rail.contains(document.activeElement) || document.activeElement === rail;
+  }
+
+  function focusActiveJob() {
+    const buttons = jobButtons();
+    if (!buttons.length) {
+      rail.focus({ preventScroll: true });
+      return;
+    }
+    const current = buttons.find((button) => button.getAttribute("aria-current") === "true");
+    (current || buttons[0]).focus();
+  }
+
+  function focusPage() {
+    /* Land on a real control so the focus ring stays small and useful. */
+    if (!docHead.hidden) {
+      copyButton.focus({ preventScroll: true });
+      return;
+    }
+    sheet.focus({ preventScroll: true });
+  }
+
+  function focusJob(jobId) {
+    const button = jobsList.querySelector(`.job-link[data-id="${jobId}"]`);
+    if (button && !narrow.matches) {
+      button.focus();
+      return;
+    }
+    if (narrow.matches && !docHead.hidden) backButton.focus({ preventScroll: true });
+  }
+
+  function stepJob(direction) {
+    const buttons = jobButtons();
+    if (!buttons.length) return;
+    const index = buttons.indexOf(document.activeElement);
+    const next = buttons[Math.max(0, Math.min(buttons.length - 1, index + direction))];
+    if (!next) return;
+    next.focus();
+    next.click();
+  }
+
+  function closeDocument() {
+    activeId = "";
+    activeJob = null;
+    activeMarkdown = "";
+    history.pushState({}, "", "/");
+    showEmpty();
+    refreshJobs();
+    focusActiveJob();
+  }
+
+  function toggleKeys(show) {
+    keysOverlay.hidden = show === undefined ? !keysOverlay.hidden : !show;
+    if (keysOverlay.hidden) {
+      focusPage();
+    } else {
+      keysOverlay.querySelector(".keys-card")?.focus?.();
+    }
+  }
+
+  function downloadMarkdown() {
+    if (!activeId) return;
+    downloadLink.click();
+  }
+
+  function isTyping(element) {
+    return Boolean(
+      element &&
+        (element.tagName === "INPUT" ||
+          element.tagName === "TEXTAREA" ||
+          element.isContentEditable)
+    );
+  }
+
+  function onKey(event) {
+    if (event.defaultPrevented || isTyping(event.target)) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+    if (!keysOverlay.hidden) {
+      if (["Escape", "q", "?"].includes(event.key)) {
+        event.preventDefault();
+        toggleKeys(false);
+      }
+      return;
+    }
+
+    switch (event.key) {
+      case "j":
+        event.preventDefault();
+        if (inRail()) stepJob(1);
+        else sheet.scrollBy({ top: 88, behavior: "smooth" });
+        break;
+      case "k":
+        event.preventDefault();
+        if (inRail()) stepJob(-1);
+        else sheet.scrollBy({ top: -88, behavior: "smooth" });
+        break;
+      case "h":
+        event.preventDefault();
+        focusActiveJob();
+        break;
+      case "l":
+        event.preventDefault();
+        focusPage();
+        break;
+      case "u":
+        event.preventDefault();
+        fileInput.click();
+        break;
+      case "c":
+        event.preventDefault();
+        copyMarkdown();
+        break;
+      case "d":
+        event.preventDefault();
+        downloadMarkdown();
+        break;
+      case "g":
+        event.preventDefault();
+        sheet.scrollTo({ top: 0, behavior: "smooth" });
+        break;
+      case "G":
+        event.preventDefault();
+        sheet.scrollTo({ top: sheet.scrollHeight, behavior: "smooth" });
+        break;
+      case "r":
+        event.preventDefault();
+        refreshJobs();
+        if (activeId) selectJob(activeId, { push: false });
+        break;
+      case "q":
+        event.preventDefault();
+        closeDocument();
+        break;
+      case "?":
+        event.preventDefault();
+        toggleKeys(true);
+        break;
+      case "Escape":
+        focusPage();
+        break;
+      default:
+        break;
+    }
+  }
+
   function bindEvents() {
     document.addEventListener("paste", handlePaste);
-    browseButton.addEventListener("click", () => fileInput.click());
+    document.addEventListener("keydown", onKey);
+    dropZone.addEventListener("click", () => fileInput.click());
+    backButton.addEventListener("click", closeDocument);
+    narrow.addEventListener("change", () => {
+      setView(activeId && !docHead.hidden ? "doc" : "list");
+    });
     fileInput.addEventListener("change", () => {
       upload(fileInput.files[0]);
       fileInput.value = "";
@@ -455,16 +677,21 @@
       event.preventDefault();
       dragDepth += 1;
       rail.classList.add("dragging");
+      dropLabel.textContent = "Drop to parse";
     });
     document.addEventListener("dragover", (event) => event.preventDefault());
     document.addEventListener("dragleave", () => {
       dragDepth = Math.max(0, dragDepth - 1);
-      if (dragDepth === 0) rail.classList.remove("dragging");
+      if (dragDepth === 0) {
+        rail.classList.remove("dragging");
+        dropLabel.textContent = DROP_LABEL;
+      }
     });
     document.addEventListener("drop", (event) => {
       event.preventDefault();
       dragDepth = 0;
       rail.classList.remove("dragging");
+      dropLabel.textContent = DROP_LABEL;
       upload(event.dataTransfer && event.dataTransfer.files[0]);
     });
 
@@ -484,6 +711,7 @@
 
   async function init() {
     bindEvents();
+    setView("list");
     await refreshJobs();
     if (activeId) {
       await selectJob(activeId, { push: false });

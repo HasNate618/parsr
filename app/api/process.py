@@ -16,7 +16,7 @@ from app.extract.base import ExtractorError, TooManyPages, UnsupportedType
 from app.extract.dispatch import extract
 from app.jobs import Job
 
-logger = logging.getLogger("docparse.api")
+logger = logging.getLogger("parsr.api")
 
 router = APIRouter()
 

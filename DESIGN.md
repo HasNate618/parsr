@@ -1,4 +1,4 @@
-# docparse — Design
+# parsr — Design
 
 Implements `REQUIREMENTS.md`. Reads that document as the spec; this one records
 the decisions the spec left open.
@@ -20,8 +20,8 @@ extractors.
 | Legacy `.ppt` | Not supported; `415` with "convert to .pptx" | Parse takes rendered images and §11 forbids LibreOffice, so FR3 as written is unimplementable. Sniffing still recognises OLE so the error is specific rather than "unknown type". |
 | DOCX | `python-docx` first, `mammoth` fallback | Measured: mammoth's markdown writer flattens tables into bare paragraphs (`Region\n\nSales\n\n412`), which fails acceptance criterion 4. python-docx walks the body in document order, so paragraph/table order survives; mammoth stays as the fallback for styling when that walk fails. |
 | Page markers | On by default, `PAGE_MARKERS=0` switches to `---` rules | §6 requires the toggle and a default of on. |
-| Package name | `docparse`; container stays `pdf-parse` | §10 says existing consumers keep the Docker hostname. |
-| Images | JPEG only (PNG/WebP → 415) | §3 scope table. Widening later is additive. |
+| Name | `parsr` everywhere a person sees it; container stays `pdf-parse` | §10 says existing consumers keep the Docker hostname. |
+| Images | Any raster Pillow reads (JPEG, PNG, WebP, GIF, TIFF, BMP) is re-encoded to JPEG before Parse | Parse takes a JPEG data URL, and refusing a pasted PNG was a papercut with no upside. `§3`'s "JPEG" stays true of what reaches Cohere. |
 | `POST /api/upload` | Retired; the UI posts to `POST /parse` | §5 defines `/parse` as the upload path. Only `PUT /process` is contractual. |
 | Fallback page `error` | Holds the error that triggered the fallback | Matches the §5 example, where a `pymupdf` page still carries `"ReadTimeout"`. The old code nulled it. |
 | Job execution | `asyncio` task on uvicorn's loop | The old thread-per-job created a new event loop each time, which leaks and breaks semaphores shared across jobs. |
@@ -87,15 +87,26 @@ typography.
 Type: **Archivo** for chrome, **Newsreader** for document text at 17px/1.62 and
 a 68-character measure. Both self-hosted.
 
-Layout: 52px header with the wordmark and the model/page limit; a 260px job
-rail; the document sheet fills the rest and scrolls on its own. The rail's top
-is the upload slot (the whole rail accepts a drop). Page breaks render as a
-hairline across the measure with the page number, and the engine that read that
-page, set in the outer margin. Under 900px the folio moves inline.
+Layout: 56px header with the wordmark only; a 264px job rail; the document
+sheet fills the rest and scrolls on its own. The rail's top is one bordered,
+fully clickable upload control (icon plus "Upload file"); the whole page accepts
+a drop and the whole page accepts a paste. Each job row carries its state and
+timestamp. Page breaks render as a hairline across the measure with the page
+number, and the engine that read that page, set in the outer margin.
+
+Under 900px the rail and the sheet become alternating screens (`data-view` on
+`body`): the list, or the document with *Back to documents*. The folio moves
+inline.
 
 Behaviour: the rail polls `/api/jobs` every 2s only while something is
 processing. Selecting a job fetches `/content` into the sheet and pushes
-`/job/{id}` via `history.pushState`. Uploads post to `/parse`. Copy uses the
+`/job/{id}` via `history.pushState`. Keyboard: `j`/`k` step through the list
+when it has focus and scroll the page otherwise, `h`/`l` move between the two,
+`u` opens the file picker, `c`/`d` copy and download, `g`/`G` jump, `q` closes,
+`?` lists the rest. Focus lands on the job button after an upload, and on the
+Copy control rather than the whole pane. A processing job shows a centred state
+with pulsing dots and a sweeping rule, mirrored by a sweep along the bottom of
+its rail row. Uploads post to `/parse`. Copy uses the
 Clipboard API and falls back to a hidden textarea with `execCommand` because
 `http://parse.home.lab` is not a secure context. `marked` is vendored and the renderer drops
 raw HTML (Parse can emit HTML), so nothing on the page comes from a CDN. Math

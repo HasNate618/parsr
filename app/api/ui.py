@@ -19,29 +19,30 @@ SHELL = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>parse</title>
+<title>parsr</title>
 <link rel="stylesheet" href="/static/fonts.css">
 <link rel="stylesheet" href="/static/index.css">
 </head>
 <body>
 <header class="masthead">
-  <h1 class="wordmark">parse</h1>
-  <p class="spec">{spec}</p>
+  <h1 class="wordmark">parsr</h1>
 </header>
-<nav id="rail" aria-label="Documents">
-  <div id="drop" class="drop">
-    <p class="drop-lead">Add a document</p>
-    <button type="button" id="browse" class="text-button">Browse files</button>
-    <p class="drop-note">PDF, Word, slides, HTML, text, CSV or a JPEG. Drop a file anywhere on this page, or paste text or an image.</p>
-    <input id="file" type="file" hidden
-      accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.csv,.jpg,.jpeg">
-  </div>
+<nav id="rail" aria-label="Documents" tabindex="-1">
+  <button type="button" id="drop" class="drop" title="Upload a file, drop one anywhere, or paste">
+    <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
+    </svg>
+    <span class="drop-lead">Upload file</span>
+  </button>
+  <input id="file" type="file" hidden
+    accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.csv,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp">
   <ol id="jobs" class="jobs"></ol>
   <p id="rail-empty" class="rail-empty">Nothing parsed yet.</p>
 </nav>
-<main id="sheet" data-initial-job="{job}">
+<main id="sheet" data-initial-job="{job}" tabindex="-1">
   <div class="sheet-inner">
     <header id="doc-head" class="doc-head" hidden>
+      <button type="button" id="back" class="text-button back">Back to documents</button>
       <h2 id="doc-name" class="doc-name"></h2>
       <p id="doc-meta" class="doc-meta"></p>
       <div class="doc-actions">
@@ -52,6 +53,23 @@ SHELL = """<!DOCTYPE html>
     <article id="doc" class="doc" aria-live="polite"></article>
   </div>
 </main>
+<div id="keys" class="keys" hidden>
+  <div class="keys-card" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1">
+    <h3 class="keys-title">Keyboard</h3>
+    <dl class="keys-list">
+      <dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next or previous document in the list, or scroll the page</dd>
+      <dt><kbd>h</kbd> <kbd>l</kbd></dt><dd>Move to the document list, or back to the page</dd>
+      <dt><kbd>u</kbd></dt><dd>Choose a file to parse</dd>
+      <dt><kbd>c</kbd></dt><dd>Copy the markdown</dd>
+      <dt><kbd>d</kbd></dt><dd>Download the markdown</dd>
+      <dt><kbd>g</kbd> <kbd>G</kbd></dt><dd>Top or bottom of the page</dd>
+      <dt><kbd>r</kbd></dt><dd>Refresh the list</dd>
+      <dt><kbd>q</kbd></dt><dd>Close the document</dd>
+      <dt><kbd>?</kbd></dt><dd>Show this list</dd>
+    </dl>
+    <p class="keys-hint">Escape closes this.</p>
+  </div>
+</div>
 <script src="/static/vendor/marked.min.js"></script>
 <script src="/static/ui.js"></script>
 </body>
@@ -60,8 +78,7 @@ SHELL = """<!DOCTYPE html>
 
 
 def shell_html(settings: Settings, job_id: str = "") -> str:
-    spec = f"{settings.parse_model}, up to {settings.max_pages} pages"
-    return SHELL.replace("{spec}", html.escape(spec)).replace("{job}", html.escape(job_id))
+    return SHELL.replace("{job}", html.escape(job_id))
 
 
 @router.get("/", response_class=HTMLResponse)
