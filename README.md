@@ -127,8 +127,7 @@ app/static/         stylesheet, client script, fonts, vendored marked
 ```
 
 Design decisions and the reasoning behind them: `DESIGN.md`. Original brief:
-`REQUIREMENTS.md`. Implementation plan:
-`docs/superpowers/plans/2026-12-01-docparse.md` (historical).
+`REQUIREMENTS.md`.
 
 ## Homelab handover
 
