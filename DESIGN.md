@@ -18,7 +18,7 @@ extractors.
 | Question | Decision | Why |
 |---|---|---|
 | Legacy `.ppt` | Not supported; `415` with "convert to .pptx" | Parse takes rendered images and §11 forbids LibreOffice, so FR3 as written is unimplementable. Sniffing still recognises OLE so the error is specific rather than "unknown type". |
-| DOCX | `mammoth` markdown converter, `python-docx` fallback | Mammoth emits GFM tables directly (§14). Fallback keeps simple text-only DOCX working if mammoth chokes. |
+| DOCX | `python-docx` first, `mammoth` fallback | Measured: mammoth's markdown writer flattens tables into bare paragraphs (`Region\n\nSales\n\n412`), which fails acceptance criterion 4. python-docx walks the body in document order, so paragraph/table order survives; mammoth stays as the fallback for styling when that walk fails. |
 | Page markers | On by default, `PAGE_MARKERS=0` switches to `---` rules | §6 requires the toggle and a default of on. |
 | Package name | `docparse`; container stays `pdf-parse` | §10 says existing consumers keep the Docker hostname. |
 | Images | JPEG only (PNG/WebP → 415) | §3 scope table. Widening later is additive. |
