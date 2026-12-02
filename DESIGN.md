@@ -97,9 +97,9 @@ Behaviour: the rail polls `/api/jobs` every 2s only while something is
 processing. Selecting a job fetches `/content` into the sheet and pushes
 `/job/{id}` via `history.pushState`. Uploads post to `/parse`. Copy uses the
 Clipboard API and falls back to a hidden textarea with `execCommand` because
-`http://parse.home.lab` is not a secure context. `marked` is vendored, with raw
-HTML dropped by the renderer (Parse can emit HTML); KaTeX loads from CDN as
-progressive enhancement so math degrades to literal `$...$` when offline.
+`http://parse.home.lab` is not a secure context. `marked` is vendored and the renderer drops
+raw HTML (Parse can emit HTML), so nothing on the page comes from a CDN. Math
+is shown literally as `$...$` — no third-party script is loaded at runtime.
 
 ## Security
 
