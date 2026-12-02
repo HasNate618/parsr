@@ -28,6 +28,8 @@ extractors.
 | Interrupted jobs | On startup, `processing` → `failed: "interrupted by restart"` | §7 durability, without inventing a resumable queue. |
 | CSV | Parsed into a GFM pipe table | §6 output rules; passthrough would emit non-markdown. |
 | Rate limit | Sliding 60s window, `PARSE_RPM=500` | §7 states the limit as a requirement, not just a concurrency cap. |
+| UI | "Proof", dark: job rail + typeset document sheet | The old dashboard (near-black, blue accent, identical rounded cards, gradient wash) is the generic generated look. The subject is documents, so the UI borrows from proof pages: a real text face for the extract, page numbers and the reading engine set in the outer margin. |
+| Fonts | Self-hosted woff2 (`scripts/fetch_fonts.sh`) | Homelab boxes lose internet; a CDN font link would silently degrade the design. |
 
 ## Modules
 
@@ -63,6 +65,41 @@ one entry naming their engine, per §5.
 | Parse returns empty for a page, PyMuPDF yields text | `pymupdf`, error = trigger |
 | Corrupt PDF / extractor crash | 500 with a message, job marked failed |
 | Transient Parse failure | retried per FR8; document succeeds if retries recover |
+
+## Frontend
+
+A dark, quiet desk with the extracted document as a sheet on it. No cards, no
+status pills, no gradients: hierarchy comes from one hairline rule system, a
+single accent used only for the active job and focus, and the document's own
+typography.
+
+| Token | Value |
+|---|---|
+| desk | `#0F1113` |
+| sheet | `#16191D` |
+| sheet-raised (active row) | `#1C2025` |
+| ink | `#E7E5E0` |
+| ink-dim | `#9298A1` |
+| rule | `#24282E` |
+| accent (registration cyan) | `#37B0C4` |
+| fail | `#CB5A4E` |
+
+Type: **Archivo** for chrome, **Newsreader** for document text at 17px/1.62 and
+a 68-character measure. Both self-hosted.
+
+Layout: 52px header with the wordmark and the model/page limit; a 260px job
+rail; the document sheet fills the rest and scrolls on its own. The rail's top
+is the upload slot (the whole rail accepts a drop). Page breaks render as a
+hairline across the measure with the page number, and the engine that read that
+page, set in the outer margin. Under 900px the folio moves inline.
+
+Behaviour: the rail polls `/api/jobs` every 2s only while something is
+processing. Selecting a job fetches `/content` into the sheet and pushes
+`/job/{id}` via `history.pushState`. Uploads post to `/parse`. Copy uses the
+Clipboard API and falls back to a hidden textarea with `execCommand` because
+`http://parse.home.lab` is not a secure context. `marked` is vendored, with raw
+HTML dropped by the renderer (Parse can emit HTML); KaTeX loads from CDN as
+progressive enhancement so math degrades to literal `$...$` when offline.
 
 ## Security
 
