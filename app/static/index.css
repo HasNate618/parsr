@@ -405,6 +405,18 @@ body {
   max-width: 100%;
 }
 
+.page-body .figure {
+  display: block;
+  max-width: 46ch;
+  margin: 0 0 18px;
+  padding-left: 14px;
+  border-left: 1px solid var(--rule);
+  color: var(--dim);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
 .doc-name,
 .doc-meta,
 .doc-actions {

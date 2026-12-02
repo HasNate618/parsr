@@ -254,6 +254,33 @@ async def test_docs_and_markdown_are_extracted_end_to_end(client):
     assert response.json()["page_content"].startswith("# Title")
 
 
+async def test_pasted_html_fragment_is_extracted(client):
+    fragment = (
+        "<div><p>Pasted paragraph about the study methods.</p>"
+        "<p>Pasted paragraph about the measured outcomes.</p>"
+        "<p>Pasted paragraph about next year's measurements.</p></div>"
+    )
+    response = await client.post(
+        "/parse", files={"file": ("pasted-1.html", fragment.encode(), "text/html")}
+    )
+    job_id = response.json()["job_id"]
+    job = await wait_for(client, job_id)
+    assert job["status"] == "done"
+    assert job["engine"] in {"trafilatura", "html-fallback"}
+    content = (await client.get(f"/api/jobs/{job_id}/content")).json()["content"]
+    assert "Pasted paragraph about the study methods." in content
+
+
+async def test_pasted_tab_separated_rows_arrive_as_a_table(client):
+    response = await client.post(
+        "/parse", files={"file": ("pasted-1.csv", b"name,qty\nbolt,4\nnut,8\n", "text/csv")}
+    )
+    job_id = response.json()["job_id"]
+    assert (await wait_for(client, job_id))["status"] == "done"
+    content = (await client.get(f"/api/jobs/{job_id}/content")).json()["content"]
+    assert content == "| name | qty |\n| --- | --- |\n| bolt | 4 |\n| nut | 8 |"
+
+
 def test_app_state_is_built_from_settings(tmp_path):
     app = create_app(make_settings(tmp_path))
     assert app.state.settings.data_dir == tmp_path

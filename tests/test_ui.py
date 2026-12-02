@@ -116,6 +116,12 @@ async def test_ui_js_drops_raw_html_from_parse_output(client):
     assert "innerHTML" in script
 
 
+async def test_ui_js_turns_image_references_into_captions(client):
+    script = (await client.get("/static/ui.js")).text
+    assert "renderer.image" in script
+    assert 'class="figure"' in script
+
+
 async def test_ui_js_polls_only_while_something_is_processing(client):
     script = (await client.get("/static/ui.js")).text
     assert '"processing"' in script
@@ -125,6 +131,25 @@ async def test_ui_js_polls_only_while_something_is_processing(client):
 async def test_ui_js_has_a_clipboard_fallback(client):
     script = (await client.get("/static/ui.js")).text
     assert "execCommand" in script
+
+
+async def test_ui_js_supports_pasting_text_and_images(client):
+    script = (await client.get("/static/ui.js")).text
+    assert 'addEventListener("paste"' in script
+    assert "clipboardData" in script
+    assert "createImageBitmap" in script  # clipboard images are redrawn as JPEG
+    assert "timestampName" in script
+    assert "PASTE_LIMIT" in script
+
+
+async def test_ui_js_converts_spreadsheet_pastes_to_csv(client):
+    script = (await client.get("/static/ui.js")).text
+    assert "tabRows" in script
+    assert 'timestampName("csv")' in script
+
+
+async def test_rail_mentions_pasting(client):
+    assert "paste text or an image" in (await client.get("/")).text
 
 
 async def test_old_ui_js_path_still_serves_the_script(client):

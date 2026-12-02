@@ -32,7 +32,7 @@ SHELL = """<!DOCTYPE html>
   <div id="drop" class="drop">
     <p class="drop-lead">Add a document</p>
     <button type="button" id="browse" class="text-button">Browse files</button>
-    <p class="drop-note">PDF, Word, slides, HTML, text, CSV or a JPEG. Drop a file anywhere on this page.</p>
+    <p class="drop-note">PDF, Word, slides, HTML, text, CSV or a JPEG. Drop a file anywhere on this page, or paste text or an image.</p>
     <input id="file" type="file" hidden
       accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.csv,.jpg,.jpeg">
   </div>

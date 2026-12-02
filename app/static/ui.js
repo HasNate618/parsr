@@ -35,10 +35,18 @@
   let pollTimer = 0;
   let dragDepth = 0;
 
+  /* Pasted text is capped: past this, save it as a file and drop it in. */
+  const PASTE_LIMIT = 1024 * 1024;
+
   if (window.marked) {
     const renderer = new marked.Renderer();
     /* Parse can emit raw HTML; the sheet renders markdown only. */
     renderer.html = () => "";
+    /* Embedded images are not extracted, so a link to one is a dead end and a
+       navigation away from the document. Parse's alt text describes the image,
+       which is worth keeping, so it becomes a caption. */
+    renderer.image = (token) =>
+      token.text ? `<span class="figure">${escapeHtml(token.text)}</span>` : "";
     marked.use({ renderer, gfm: true });
   }
 
@@ -321,10 +329,10 @@
     }, 1600);
   }
 
-  async function upload(file) {
+  async function upload(file, name) {
     if (!file) return;
     const form = new FormData();
-    form.append("file", file);
+    form.append("file", file, name || file.name || "pasted");
     docHead.hidden = true;
     note(`Uploading ${file.name}.`, "Extraction starts as soon as the upload finishes.");
     try {
@@ -335,7 +343,107 @@
     }
   }
 
+  function timestampName(extension) {
+    const now = new Date();
+    const pad = (value) => String(value).padStart(2, "0");
+    const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+    const time = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    return `pasted-${date}-${time}.${extension}`;
+  }
+
+  /* A pasted fragment with block structure keeps its structure; a bare
+     paragraph or a code snippet is better off as plain markdown. */
+  function looksLikeBlocks(markup) {
+    return /<(p|div|h[1-6]|li|table|blockquote|section|article)\b/i.test(markup);
+  }
+
+  function csvCell(value) {
+    return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  }
+
+  /* Rows copied out of a spreadsheet arrive tab-separated. Only treat text as
+     tabular when every line is tabular and none of them is indented code. */
+  function tabRows(text) {
+    const lines = text
+      .replace(/\r\n?/g, "\n")
+      .split("\n")
+      .filter((line) => line.trim() !== "");
+    if (lines.length < 2 || lines.some((line) => line.startsWith("\t"))) return null;
+    const widths = lines.map((line) => line.split("\t").length);
+    if (widths.some((width) => width < 2) || new Set(widths).size !== 1) return null;
+    if (widths[0] > 24) return null;
+    return lines.map((line) => line.split("\t").map(csvCell).join(",")).join("\n");
+  }
+
+  /* The service takes JPEG, so a clipboard image is redrawn onto a white sheet. */
+  async function toJpeg(blob) {
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0);
+    const converted = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    return converted || blob;
+  }
+
+  async function handlePaste(event) {
+    const target = event.target;
+    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+      return;
+    }
+    const data = event.clipboardData;
+    if (!data) return;
+
+    const imageItem = [...data.items].find(
+      (item) => item.kind === "file" && item.type.startsWith("image/")
+    );
+    if (imageItem) {
+      event.preventDefault();
+      const file = imageItem.getAsFile();
+      if (!file) return;
+      let jpeg = file;
+      try {
+        jpeg = await toJpeg(file);
+      } catch {
+        note("That image could not be read.", "Only images the browser can decode can be pasted.");
+        return;
+      }
+      upload(jpeg, timestampName("jpeg"));
+      return;
+    }
+
+    const markup = data.getData("text/html");
+    const text = data.getData("text/plain");
+    const rows = text ? tabRows(text) : null;
+
+    let blob;
+    let name;
+    if (rows) {
+      blob = new Blob([rows], { type: "text/csv" });
+      name = timestampName("csv");
+    } else if (markup && looksLikeBlocks(markup)) {
+      blob = new Blob([markup], { type: "text/html" });
+      name = timestampName("html");
+    } else if (text && text.trim()) {
+      blob = new Blob([text], { type: "text/markdown" });
+      name = timestampName("md");
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    if (blob.size > PASTE_LIMIT) {
+      note("That paste is too large.", "Paste under 1 MB, or save it as a file and drop it in.");
+      return;
+    }
+    upload(blob, name);
+  }
+
   function bindEvents() {
+    document.addEventListener("paste", handlePaste);
     browseButton.addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", () => {
       upload(fileInput.files[0]);
