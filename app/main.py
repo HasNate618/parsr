@@ -6,8 +6,10 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.api import process as process_api
+from app.api import ui as ui_api
 from app.cohere import ParseClient
 from app.config import Settings, get_settings
 from app.jobs import JobStore
@@ -36,6 +38,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.parse_client = None
     app.state.tasks = set()
     app.include_router(process_api.router)
+    app.include_router(ui_api.router)
+    app.mount("/static", StaticFiles(directory=ui_api.STATIC_DIR), name="static")
     return app
 
 
