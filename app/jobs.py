@@ -51,11 +51,15 @@ class Job:
 class JobStore:
     def __init__(self, root: Path) -> None:
         self._root = Path(root)
-        self._root.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     @property
     def root(self) -> Path:
         return self._root
+
+    def ensure(self) -> None:
+        """Create the storage root. Called at startup so an unwritable
+        DATA_DIR fails loudly then, not on the first upload."""
+        self._root.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     def create(self, filename: str, size_bytes: int) -> Job:
         job = Job(
