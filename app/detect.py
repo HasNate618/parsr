@@ -66,6 +66,8 @@ _EXTENSION_TYPES: dict[str, DocumentType] = {
     ".wma": DocumentType.AUDIO,
     ".aiff": DocumentType.AUDIO,
     ".aif": DocumentType.AUDIO,
+    ".webm": DocumentType.AUDIO,
+    ".mkv": DocumentType.AUDIO,
 }
 
 
@@ -133,9 +135,12 @@ def _sniff_ooxml(data: bytes) -> DocumentType | None:
 
 def _looks_like_audio(head: bytes) -> bool:
     """Containers Cohere Transcribe accepts, plus the common ones ffmpeg can
-    convert: WAV, FLAC, Ogg (Opus/Vorbis), MP3, MP4/M4A, AIFF, ASF/WMV."""
+    convert: WAV, FLAC, Ogg (Opus/Vorbis), MP3, MP4/M4A, AIFF, ASF/WMV, and
+    EBML (WebM/MKV, whose audio track ffmpeg extracts)."""
     if len(head) < 12:
         return False
+    if head.startswith(b"\x1a\x45\xdf\xa3"):  # EBML: WebM / Matroska
+        return True
     if head.startswith(b"RIFF") and head[8:12] == b"WAVE":
         return True
     if head.startswith(b"fLaC"):

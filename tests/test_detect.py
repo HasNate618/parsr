@@ -102,10 +102,11 @@ def test_audio_magic_bytes():
     assert sniff_magic(_mp4()) is DocumentType.AUDIO
     assert sniff_magic(b"FORM" + (8).to_bytes(4, "big") + b"AIFF" + b"\x00" * 8) is DocumentType.AUDIO
     assert sniff_magic(b"\x30\x26\xb2\x75\x8e\x66\xcf\x11" + b"\x00" * 16) is DocumentType.AUDIO
+    assert sniff_magic(b"\x1a\x45\xdf\xa3" + b"\x00" * 16) is DocumentType.AUDIO
 
 
 def test_audio_extension_fallback():
-    for name in ("song.m4a", "voice.aac", "take.opus", "mix.wma", "demo.aiff", "live.m4b"):
+    for name in ("song.m4a", "voice.aac", "take.opus", "mix.wma", "demo.aiff", "live.m4b", "clip.webm", "film.mkv"):
         assert detect_type(b"not magic bytes at all", name) is DocumentType.AUDIO
 
 

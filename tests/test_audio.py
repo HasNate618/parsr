@@ -144,6 +144,21 @@ async def test_supported_format_under_the_limit_is_sent_as_is():
 
 
 @needs_ffmpeg
+async def test_webm_audio_track_is_extracted():
+    source = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+         "sine=frequency=440:duration=1", "-c:a", "libopus", "-f", "webm", "pipe:1"],
+        capture_output=True, check=True,
+    ).stdout
+    assert source[:4] == b"\x1a\x45\xdf\xa3"
+    client = FakeTranscribe()
+    doc = await extract_audio(source, "commercial.webm", make_settings(), client)
+    audio, filename, _ = client.calls[0]
+    assert audio[:4] == b"RIFF" and filename == "audio.wav"
+    assert doc.markdown == "hello there long pause"
+
+
+@needs_ffmpeg
 async def test_oversized_recording_fails_with_a_clear_message():
     source = subprocess.run(
         ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
