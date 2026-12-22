@@ -83,3 +83,36 @@ def test_empty_body_is_unknown():
 
 def test_truncated_zip_does_not_raise():
     assert detect_type(b"PK\x03\x04 truncated", "x.docx") is DocumentType.DOCX
+
+
+def _wav() -> bytes:
+    return b"RIFF" + (100).to_bytes(4, "little") + b"WAVE" + b"fmt " + b"\x00" * 20
+
+
+def _mp4(brand: bytes = b"M4A ") -> bytes:
+    return b"\x00\x00\x00\x20" + b"ftyp" + brand + b"mp42" + b"\x00" * 16
+
+
+def test_audio_magic_bytes():
+    assert sniff_magic(_wav()) is DocumentType.AUDIO
+    assert sniff_magic(b"fLaC" + b"\x00" * 16) is DocumentType.AUDIO
+    assert sniff_magic(b"OggS" + b"\x00" * 16) is DocumentType.AUDIO
+    assert sniff_magic(b"ID3\x04\x00" + b"\x00" * 16) is DocumentType.AUDIO
+    assert sniff_magic(b"\xff\xfb\x90\x00" + b"\x00" * 16) is DocumentType.AUDIO
+    assert sniff_magic(_mp4()) is DocumentType.AUDIO
+    assert sniff_magic(b"FORM" + (8).to_bytes(4, "big") + b"AIFF" + b"\x00" * 8) is DocumentType.AUDIO
+    assert sniff_magic(b"\x30\x26\xb2\x75\x8e\x66\xcf\x11" + b"\x00" * 16) is DocumentType.AUDIO
+
+
+def test_audio_extension_fallback():
+    for name in ("song.m4a", "voice.aac", "take.opus", "mix.wma", "demo.aiff", "live.m4b"):
+        assert detect_type(b"not magic bytes at all", name) is DocumentType.AUDIO
+
+
+def test_jpeg_is_not_mistaken_for_audio():
+    assert sniff_magic(b"\xff\xd8\xff\xe0" + b"\x00" * 16) is DocumentType.IMAGE
+
+
+def test_short_files_do_not_crash_the_sniffer():
+    assert sniff_magic(b"RIFF") is None
+    assert sniff_magic(b"") is None

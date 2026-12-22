@@ -30,6 +30,9 @@ extractors.
 | Rate limit | Sliding 60s window, `PARSE_RPM=500` | §7 states the limit as a requirement, not just a concurrency cap. |
 | UI | "Proof", dark: job rail + typeset document sheet | The old dashboard (near-black, blue accent, identical rounded cards, gradient wash) is the generic generated look. The subject is documents, so the UI borrows from proof pages: a real text face for the extract, page numbers and the reading engine set in the outer margin. |
 | Fonts | Self-hosted woff2 (`scripts/fetch_fonts.sh`) | Homelab boxes lose internet; a CDN font link would silently degrade the design. |
+| Audio | Cohere Transcribe 2, engine `cohere-transcribe` | The whisper service it replaces is gone; Transcribe 2 gives word-level timestamps, auto language detection, and verbatim/clean modes on one endpoint. |
+| Audio conversion | ffmpeg, added to the image | Cohere takes flac/mp3/mpeg/mpga/ogg/wav up to 25 MB. m4a, aac, opus, wma, aiff and oversized files go through ffmpeg: 16 kHz mono WAV first, then MP3 64k, then 32k, until the result fits. Recording longer than about 100 minutes fails with a clear message rather than silently truncating. |
+| Audio output formats | chosen at upload, before the request | The panel offers plain text, timestamped markdown (paragraphs stamped `[HH:MM:SS]` after pauses over 2 s), SRT and VTT (cues split on pauses over 0.7 s, capped at 12 words or 7 s). `PUT /process` has no form fields, so it always gets plain text. |
 
 ## Modules
 
@@ -38,10 +41,11 @@ app/
   config.py        Settings (pydantic-settings) — §9 vars + PARSE_PAGE_TIMEOUT, PAGE_MARKERS, PARSE_RPM
   detect.py        magic bytes → DocumentType, extension as tiebreak only
   jobs.py          JobStore: atomic JSON, content.md, newest-first list, restart recovery
-  cohere.py        ParseClient: pooled client, global semaphore, rpm window, FR8 retry
+  cohere.py        ParseClient + TranscribeClient: pooled clients, semaphore, rpm window, FR8 retry
   extract/base.py  PageResult, ExtractedDoc, UnsupportedType, TooManyPages, ExtractorError
   extract/pdf.py   render → per-page Parse → PyMuPDF → failed
   extract/images.py, office.py, htmlfile.py, text.py
+  extract/audio.py    Cohere Transcribe 2; ffmpeg conversion; text/md/srt/vtt rendering
   extract/dispatch.py  DocumentType → extractor
   markdown/tables.py   HTML tables → GFM (colspan-aware, idempotent)
   markdown/pages.py    page marker rendering per PAGE_MARKERS
@@ -49,6 +53,10 @@ app/
   api/ui.py        /, /job/{id}, /ui.js
   main.py          app factory + lifespan
 ```
+
+`cohere.py` holds two clients: `ParseClient` (one call per page image) and
+`TranscribeClient` (one multipart call per recording). Both share the retry
+and backoff helpers; the API key never appears in a message or log line.
 
 Extractors return `ExtractedDoc(markdown, engine, page_results)`; nothing
 format-specific leaks upward. Non-paginated types report `pages_total: 1` and
@@ -64,6 +72,7 @@ one entry naming their engine, per §5.
 | Every route for a page exhausted | page `engine: "failed"`, `all_pages_extracted: false`, doc still 200 |
 | Parse returns empty for a page, PyMuPDF yields text | `pymupdf`, error = trigger |
 | Corrupt PDF / extractor crash | 500 with a message, job marked failed |
+| Audio over the request limit that ffmpeg cannot shrink under 25 MB | job fails: "recording is too long to transcribe in one request" |
 | Transient Parse failure | retried per FR8; document succeeds if retries recover |
 
 ## Frontend

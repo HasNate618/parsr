@@ -35,7 +35,7 @@ SHELL = """<!DOCTYPE html>
     <span class="drop-lead">Upload file</span>
   </button>
   <input id="file" type="file" hidden
-    accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.csv,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp">
+    accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.csv,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.mp3,.mpga,.mpeg,.mp2,.wav,.flac,.ogg,.oga,.opus,.m4a,.m4b,.aac,.wma,.aiff,.aif">
   <ol id="jobs" class="jobs"></ol>
   <p id="rail-empty" class="rail-empty">Nothing parsed yet.</p>
 </nav>
@@ -54,6 +54,27 @@ SHELL = """<!DOCTYPE html>
     <article id="doc" class="doc" aria-live="polite"></article>
   </div>
 </main>
+<div id="audio-panel" class="audio-panel" hidden>
+  <div class="audio-card" role="dialog" aria-modal="true" aria-label="Transcription options" tabindex="-1">
+    <h3 class="audio-title">Transcribe <span id="audio-name"></span></h3>
+    <fieldset class="audio-group">
+      <legend>Output format</legend>
+      <label><input type="radio" name="audio-format" value="text" checked> Plain text</label>
+      <label><input type="radio" name="audio-format" value="md"> Timestamped markdown</label>
+      <label><input type="radio" name="audio-format" value="srt"> SRT subtitles</label>
+      <label><input type="radio" name="audio-format" value="vtt"> VTT subtitles</label>
+    </fieldset>
+    <fieldset class="audio-group">
+      <legend>Transcript</legend>
+      <label><input type="radio" name="audio-mode" value="verbatim" checked> Verbatim, as spoken</label>
+      <label><input type="radio" name="audio-mode" value="clean"> Clean, filler words removed</label>
+    </fieldset>
+    <div class="audio-actions">
+      <button type="button" id="audio-cancel" class="text-button">Cancel</button>
+      <button type="button" id="audio-go" class="solid-button">Transcribe</button>
+    </div>
+  </div>
+</div>
 <div id="keys" class="keys" hidden>
   <div class="keys-card" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1">
     <h3 class="keys-title">Keyboard</h3>

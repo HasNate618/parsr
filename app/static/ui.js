@@ -14,6 +14,7 @@
     "html-fallback": "HTML text",
     text: "plain text",
     csv: "CSV",
+    "cohere-transcribe": "Cohere Transcribe",
   };
 
   const rail = document.getElementById("rail");
@@ -32,6 +33,10 @@
   const dropLabel = dropZone.querySelector(".drop-lead");
   const keysOverlay = document.getElementById("keys");
   const backButton = document.getElementById("back");
+  const audioPanel = document.getElementById("audio-panel");
+  const audioName = document.getElementById("audio-name");
+  const audioGo = document.getElementById("audio-go");
+  const audioCancel = document.getElementById("audio-cancel");
   const DROP_LABEL = dropLabel.textContent;
   const narrow = window.matchMedia("(max-width: 900px)");
 
@@ -40,6 +45,7 @@
   let activeMarkdown = "";
   let pollTimer = 0;
   let dragDepth = 0;
+  let pendingAudio = null;
 
   /* Pasted text is capped: past this, save it as a file and drop it in. */
   const PASTE_LIMIT = 1024 * 1024;
@@ -405,10 +411,14 @@
     }, 1600);
   }
 
-  async function upload(file, name) {
+  async function upload(file, name, options) {
     if (!file) return;
     const form = new FormData();
     form.append("file", file, name || file.name || "pasted");
+    if (options) {
+      if (options.format) form.append("format", options.format);
+      if (options.transcriptMode) form.append("transcript_mode", options.transcriptMode);
+    }
     docHead.hidden = true;
     note(`Uploading ${file.name}.`, "Extraction starts as soon as the upload finishes.", {
       reading: true,
@@ -420,6 +430,43 @@
     } catch (error) {
       note("That upload failed.", error.message);
     }
+  }
+
+  /* Audio gets its own step: the person picks the output format before the
+     file leaves the browser. Everything else uploads straight away. */
+  const AUDIO_EXTENSIONS = new Set([
+    ".mp3", ".mpga", ".mpeg", ".mp2", ".wav", ".flac", ".ogg", ".oga", ".opus",
+    ".m4a", ".m4b", ".aac", ".wma", ".aiff", ".aif",
+  ]);
+
+  function isAudioFile(file) {
+    if (!file) return false;
+    if (file.type && file.type.startsWith("audio/")) return true;
+    const match = /\.[^.]+$/.exec(file.name || "");
+    return Boolean(match && AUDIO_EXTENSIONS.has(match[0].toLowerCase()));
+  }
+
+  function requestAudioOptions(file, name) {
+    pendingAudio = { file, name: name || file.name || "pasted" };
+    audioName.textContent = pendingAudio.name;
+    audioPanel.hidden = false;
+    audioPanel.querySelector('input[name="audio-format"][value="text"]').checked = true;
+    audioPanel.querySelector('input[name="audio-mode"][value="verbatim"]').checked = true;
+    audioPanel.querySelector(".audio-card").focus();
+  }
+
+  function closeAudioPanel() {
+    audioPanel.hidden = true;
+    pendingAudio = null;
+  }
+
+  function confirmAudio() {
+    if (!pendingAudio) return;
+    const { file, name } = pendingAudio;
+    const format = audioPanel.querySelector('input[name="audio-format"]:checked')?.value || "text";
+    const mode = audioPanel.querySelector('input[name="audio-mode"]:checked')?.value || "verbatim";
+    closeAudioPanel();
+    upload(file, name, { format, transcriptMode: mode });
   }
 
   function timestampName(extension) {
@@ -635,6 +682,14 @@
     if (event.defaultPrevented || isTyping(event.target)) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
 
+    if (!audioPanel.hidden) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeAudioPanel();
+      }
+      return;
+    }
+
     if (!keysOverlay.hidden) {
       if (["Escape", "q", "?"].includes(event.key)) {
         event.preventDefault();
@@ -716,9 +771,13 @@
       setView(activeId && !docHead.hidden ? "doc" : "list");
     });
     fileInput.addEventListener("change", () => {
-      upload(fileInput.files[0]);
+      const file = fileInput.files[0];
       fileInput.value = "";
+      if (isAudioFile(file)) requestAudioOptions(file);
+      else upload(file);
     });
+    audioGo.addEventListener("click", confirmAudio);
+    audioCancel.addEventListener("click", closeAudioPanel);
     copyButton.addEventListener("click", copyMarkdown);
   deleteButton.addEventListener("click", () => deleteJob(activeId));
 
@@ -741,7 +800,9 @@
       dragDepth = 0;
       rail.classList.remove("dragging");
       dropLabel.textContent = DROP_LABEL;
-      upload(event.dataTransfer && event.dataTransfer.files[0]);
+      const file = event.dataTransfer && event.dataTransfer.files[0];
+      if (isAudioFile(file)) requestAudioOptions(file);
+      else upload(file);
     });
 
     window.addEventListener("popstate", () => {

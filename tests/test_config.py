@@ -7,10 +7,12 @@ def test_defaults_match_spec(monkeypatch):
     for name in ("MAX_PAGES", "PAGE_MARKERS", "PARSE_PAGE_TIMEOUT", "PARSE_RPM"):
         monkeypatch.delenv(name, raising=False)
     s = Settings()
-    assert (s.parse_model, s.max_pages, s.parse_concurrency) == ("parse-v5.0", 200, 20)
+    assert (s.parse_model, s.max_pages, s.parse_concurrency) == ("parse-v5.1", 200, 20)
     assert (s.per_doc_parallelism, s.parse_retries, s.retry_backoff) == (8, 3, 1.5)
     assert (s.page_timeout, s.parse_rpm, s.page_markers) == (120.0, 500, True)
     assert (s.data_dir, s.port) == (Path("/data"), 8000)
+    assert (s.transcribe_model, s.transcribe_language) == ("cohere-transcribe-2.0", "auto")
+    assert s.audio_max_bytes == 25 * 1024 * 1024
 
 
 def test_env_overrides(monkeypatch):

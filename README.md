@@ -11,12 +11,13 @@ already call, so existing consumers need no change.
 
 | Input | Extractor | Page metadata |
 |---|---|---|
-| PDF | Cohere Parse v5.0 per page, PyMuPDF per-page fallback | one entry per page, engine `parse` / `pymupdf` / `failed` |
-| JPEG, PNG, WebP, GIF, TIFF, BMP | converted to JPEG, then Cohere Parse v5.0 | one page, engine `parse` |
+| PDF | Cohere Parse v5.1 per page, PyMuPDF per-page fallback | one entry per page, engine `parse` / `pymupdf` / `failed` |
+| JPEG, PNG, WebP, GIF, TIFF, BMP | converted to JPEG, then Cohere Parse v5.1 | one page, engine `parse` |
 | DOCX | python-docx (document order), mammoth fallback | one page, engine `python-docx` / `mammoth` |
 | PPTX | python-pptx, one section per slide | one page, engine `python-pptx` |
 | HTML | trafilatura main-content extraction | one page, engine `trafilatura` / `html-fallback` |
 | TXT / MD / CSV | normalise; CSV becomes a GFM pipe table | one page, engine `text` / `csv` |
+| WAV, MP3, FLAC, OGG, M4A, AAC, Opus, WMA, AIFF | Cohere Transcribe 2; ffmpeg converts anything the API does not take as-is, and re-encodes anything over 25 MB down to fit | one page, engine `cohere-transcribe` |
 | legacy `.ppt`/`.doc`/`.xls` | **not supported** → `415` | — |
 
 Legacy Office files are refused on purpose: Cohere Parse takes rendered page
@@ -29,7 +30,7 @@ is by magic bytes, so a DOCX named `.pdf` still takes the DOCX path.
 | Method | Path | Purpose |
 |---|---|---|
 | `PUT` | `/process` | raw bytes + `X-Filename` header → `{page_content, metadata}` (compatible with the old service) |
-| `POST` | `/parse` | multipart field `file` → `202 {"job_id"}` |
+| `POST` | `/parse` | multipart field `file`, optional `format` and `transcript_mode` for audio → `202 {"job_id"}` |
 | `GET` | `/api/jobs` | job list, newest first |
 | `GET` | `/api/jobs/{id}` | one job's status and metadata |
 | `GET` | `/api/jobs/{id}/content` | `{"content": "<markdown>"}` |
@@ -61,6 +62,12 @@ Paste text, a spreadsheet selection, a web page fragment or an image with
 and the document are separate screens, with *Back to documents* at the top of
 the document.
 
+Audio uploads pause before leaving the browser: a panel asks for the output
+format — plain text, timestamped markdown, SRT, or VTT subtitles — and whether
+the transcript should be verbatim or clean. Everything else uploads straight
+away. `PUT /process` has no form fields, so audio through it is always plain
+text, verbatim.
+
 Status codes: `200` ok, `202` accepted, `400` empty body, `413` over the page
 cap, `415` unsupported type, `500` extractor failure.
 
@@ -69,7 +76,11 @@ cap, `415` unsupported type, `500` extractor failure.
 | Variable | Default | Meaning |
 |---|---|---|
 | `CO_API_KEY` | (required for PDF/images) | Cohere API key |
-| `PARSE_MODEL` | `parse-v5.0` | Cohere Parse model |
+| `PARSE_MODEL` | `parse-v5.1` | Cohere Parse model |
+| `TRANSCRIBE_MODEL` | `cohere-transcribe-2.0` | Cohere Transcribe model |
+| `TRANSCRIBE_LANGUAGE` | `auto` | Language for transcription; `auto` detects |
+| `TRANSCRIBE_CONCURRENCY` | `4` | concurrent transcription calls |
+| `AUDIO_MAX_BYTES` | `26214400` | Cohere's 25 MB request limit; larger audio is re-encoded down |
 | `MAX_PAGES` | `200` | PDF page cap |
 | `PARSE_CONCURRENCY` | `20` | concurrent Cohere calls, process-wide |
 | `PER_DOC_PARALLELISM` | `8` | concurrent pages within one document |

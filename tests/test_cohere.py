@@ -6,7 +6,7 @@ import pytest
 from pydantic import SecretStr
 
 from app import cohere
-from app.cohere import ParseClient, ParseError, backoff_delay, is_retryable_status
+from app.cohere import ParseClient, ParseError, TranscribeClient, TranscribeError, backoff_delay, is_retryable_status
 from app.config import Settings
 
 
@@ -73,7 +73,7 @@ async def test_request_matches_the_cohere_contract():
     body = json.loads(request.content)
     assert str(request.url) == "https://api.cohere.com/v2/parse"
     assert request.method == "POST"
-    assert body["model"] == "parse-v5.0"
+    assert body["model"] == "parse-v5.1"
     assert body["document"]["type"] == "image_url"
     assert body["document"]["image_url"] == "data:image/jpeg;base64," + base64.b64encode(b"abc").decode()
     assert request.headers["authorization"] == "Bearer k"
@@ -155,3 +155,66 @@ async def test_rpm_window_delays_the_call_over_budget(monkeypatch):
 
 async def test_aclose_is_safe_before_any_request():
     await client_for(Recorder([response()])).aclose()
+
+
+# ── TranscribeClient ────────────────────────────────────────────────────
+
+
+def transcribe_response(status=200, body=None):
+    if body is None:
+        body = {"text": "hello world", "duration": 1.2, "language": "en", "words": []}
+    return httpx.Response(status_code=status, json=body)
+
+
+def transcribe_client_for(recorder, **over):
+    return TranscribeClient(make_settings(**over), transport=httpx.MockTransport(recorder))
+
+
+async def test_transcribe_request_matches_the_cohere_contract():
+    rec = Recorder([transcribe_response()])
+    result = await transcribe_client_for(rec).transcribe(b"RIFFdata", "clip.wav", "clean")
+    request = rec.requests[0]
+    assert str(request.url) == "https://api.cohere.com/v2/audio/transcriptions"
+    assert request.method == "POST"
+    assert request.headers["authorization"] == "Bearer k"
+    body = request.content.decode("utf-8", "replace")
+    assert "name=\"model\"" in body and "cohere-transcribe-2.0" in body
+    assert "name=\"language\"" in body and "auto" in body
+    assert "name=\"response_format\"" in body and "verbose_json" in body
+    assert "name=\"timestamp_granularities[]\"" in body and "word" in body
+    assert "name=\"transcript_mode\"" in body and "clean" in body
+    assert "filename=\"clip.wav\"" in body
+    assert result["text"] == "hello world"
+
+
+async def test_transcribe_retries_429_then_succeeds(monkeypatch):
+    monkeypatch.setattr(cohere.asyncio, "sleep", _noop)
+    rec = Recorder([transcribe_response(429), transcribe_response()])
+    assert await transcribe_client_for(rec).transcribe(b"a", "a.wav") == {
+        "text": "hello world", "duration": 1.2, "language": "en", "words": [],
+    }
+    assert len(rec.requests) == 2
+
+
+async def test_transcribe_400_is_not_retried(monkeypatch):
+    monkeypatch.setattr(cohere.asyncio, "sleep", _noop)
+    rec = Recorder([transcribe_response(400, {"message": "bad file"})])
+    with pytest.raises(TranscribeError) as err:
+        await transcribe_client_for(rec).transcribe(b"a", "a.wav")
+    assert err.value.retryable is False
+    assert "bad file" in str(err.value)
+    assert len(rec.requests) == 1
+
+
+async def test_transcribe_empty_text_fails(monkeypatch):
+    monkeypatch.setattr(cohere.asyncio, "sleep", _noop)
+    rec = Recorder([transcribe_response(200, {"text": ""})])
+    with pytest.raises(TranscribeError):
+        await transcribe_client_for(rec).transcribe(b"a", "a.wav")
+
+
+async def test_transcribe_missing_key_fails_without_a_request():
+    rec = Recorder([transcribe_response()])
+    with pytest.raises(TranscribeError):
+        await transcribe_client_for(rec, co_api_key=SecretStr("")).transcribe(b"a", "a.wav")
+    assert rec.requests == []

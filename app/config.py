@@ -11,7 +11,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore", case_sensitive=False)
 
     co_api_key: SecretStr = SecretStr("")
-    parse_model: str = "parse-v5.0"
+    parse_model: str = "parse-v5.1"
+    transcribe_model: str = "cohere-transcribe-2.0"
+    transcribe_language: str = "auto"
+    transcribe_concurrency: int = 4
+    audio_max_bytes: int = 25 * 1024 * 1024
     max_pages: int = 200
     parse_concurrency: int = 20
     per_doc_parallelism: int = 8

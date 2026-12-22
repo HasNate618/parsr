@@ -9,9 +9,10 @@ import re
 import time
 from urllib.parse import quote
 
-from fastapi import Response, APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import Response, APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 
+from app.extract.audio import AUDIO_FORMATS, TRANSCRIPT_MODES
 from app.extract.base import ExtractorError, TooManyPages, UnsupportedType
 from app.extract.dispatch import extract
 from app.jobs import Job
@@ -34,7 +35,10 @@ async def process(request: Request) -> JSONResponse:
     job = store.create(filename, len(body))
     started = time.perf_counter()
     try:
-        doc = await extract(body, filename, settings, request.app.state.parse_client)
+        doc = await extract(
+            body, filename, settings, request.app.state.parse_client,
+            transcribe_client=request.app.state.transcribe_client,
+        )
     except UnsupportedType as exc:
         store.fail(job, str(exc))
         raise HTTPException(415, detail=str(exc)) from exc
@@ -57,13 +61,27 @@ async def process(request: Request) -> JSONResponse:
 
 
 @router.post("/parse", status_code=202)
-async def parse(request: Request, file: UploadFile = File(...)) -> JSONResponse:
-    """Multipart upload; the work happens in the background."""
+async def parse(request: Request) -> JSONResponse:
+    """Multipart upload; the work happens in the background. Audio uploads may
+    carry `format` (text/md/srt/vtt) and `transcript_mode` (verbatim/clean)."""
+    form = await request.form()
+    file = form.get("file")
+    if file is None or not hasattr(file, "read"):
+        raise HTTPException(400, detail="missing file field")
     body = await file.read()
     if not body:
         raise HTTPException(400, detail="empty file")
+
+    fmt = str(form.get("format") or "text").lower()
+    if fmt not in AUDIO_FORMATS:
+        raise HTTPException(400, detail=f"format must be one of: {', '.join(AUDIO_FORMATS)}")
+    mode = str(form.get("transcript_mode") or "verbatim").lower()
+    if mode not in TRANSCRIPT_MODES:
+        raise HTTPException(400, detail=f"transcript_mode must be one of: {', '.join(TRANSCRIPT_MODES)}")
+    options = {"format": fmt, "transcript_mode": mode}
+
     job = request.app.state.store.create(file.filename or "document", len(body))
-    task = asyncio.create_task(_run_job(request.app, job, body))
+    task = asyncio.create_task(_run_job(request.app, job, body, options))
     task.job_id = job.id
     tasks: set = request.app.state.tasks
     tasks.add(task)
@@ -71,10 +89,13 @@ async def parse(request: Request, file: UploadFile = File(...)) -> JSONResponse:
     return JSONResponse({"job_id": job.id}, status_code=202)
 
 
-async def _run_job(app, job: Job, body: bytes) -> None:
+async def _run_job(app, job: Job, body: bytes, options: dict | None = None) -> None:
     started = time.perf_counter()
     try:
-        doc = await extract(body, job.filename, app.state.settings, app.state.parse_client)
+        doc = await extract(
+            body, job.filename, app.state.settings, app.state.parse_client,
+            options, transcribe_client=app.state.transcribe_client,
+        )
     except (UnsupportedType, TooManyPages, ExtractorError) as exc:
         app.state.store.fail(job, str(exc))
     except asyncio.CancelledError:

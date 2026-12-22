@@ -18,6 +18,10 @@ ENV PATH="/app/.venv/bin:$PATH" \
     DATA_DIR=/data \
     PORT=8000
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists*
+
 RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin app \
     && mkdir -p /data \
     && chown app:app /data

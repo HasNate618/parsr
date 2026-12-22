@@ -23,6 +23,7 @@ class DocumentType(StrEnum):
     LEGACY_OFFICE = "legacy-office"
     HTML = "html"
     IMAGE = "image"
+    AUDIO = "audio"
     TEXT = "txt"
     MARKDOWN = "md"
     CSV = "csv"
@@ -50,6 +51,21 @@ _EXTENSION_TYPES: dict[str, DocumentType] = {
     ".markdown": DocumentType.MARKDOWN,
     ".csv": DocumentType.CSV,
     ".txt": DocumentType.TEXT,
+    ".mp3": DocumentType.AUDIO,
+    ".mpga": DocumentType.AUDIO,
+    ".mpeg": DocumentType.AUDIO,
+    ".mp2": DocumentType.AUDIO,
+    ".wav": DocumentType.AUDIO,
+    ".flac": DocumentType.AUDIO,
+    ".ogg": DocumentType.AUDIO,
+    ".oga": DocumentType.AUDIO,
+    ".opus": DocumentType.AUDIO,
+    ".m4a": DocumentType.AUDIO,
+    ".m4b": DocumentType.AUDIO,
+    ".aac": DocumentType.AUDIO,
+    ".wma": DocumentType.AUDIO,
+    ".aiff": DocumentType.AUDIO,
+    ".aif": DocumentType.AUDIO,
 }
 
 
@@ -64,6 +80,8 @@ def sniff_magic(data: bytes) -> DocumentType | None:
         return _sniff_ooxml(data)
     if head.startswith(OLE_MAGIC):
         return DocumentType.LEGACY_OFFICE
+    if _looks_like_audio(head):
+        return DocumentType.AUDIO
     if _looks_like_html(head):
         return DocumentType.HTML
     return None
@@ -111,6 +129,30 @@ def _sniff_ooxml(data: bytes) -> DocumentType | None:
     if b"presentationml" in content_types:
         return DocumentType.PPTX
     return None
+
+
+def _looks_like_audio(head: bytes) -> bool:
+    """Containers Cohere Transcribe accepts, plus the common ones ffmpeg can
+    convert: WAV, FLAC, Ogg (Opus/Vorbis), MP3, MP4/M4A, AIFF, ASF/WMV."""
+    if len(head) < 12:
+        return False
+    if head.startswith(b"RIFF") and head[8:12] == b"WAVE":
+        return True
+    if head.startswith(b"fLaC"):
+        return True
+    if head.startswith(b"OggS"):
+        return True
+    if head.startswith(b"ID3"):
+        return True
+    if head[0] == 0xFF and head[1] & 0xE0 == 0xE0:  # MPEG frame sync
+        return True
+    if head[4:8] == b"ftyp":
+        return True
+    if head.startswith(b"FORM") and head[8:12] in (b"AIFF", b"AIFC"):
+        return True
+    if head.startswith(b"\x30\x26\xb2\x75\x8e\x66\xcf\x11"):  # ASF/WSF (wma/wmv)
+        return True
+    return False
 
 
 def _looks_like_html(head: bytes) -> bool:

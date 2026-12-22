@@ -614,6 +614,80 @@ kbd {
   font-size: 12px;
 }
 
+/* ── audio options ─────────────────────────────────────────────────── */
+
+.audio-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(10, 12, 14, 0.72);
+}
+
+.audio-panel[hidden] {
+  display: none;
+}
+
+.audio-card {
+  width: min(100%, 400px);
+  padding: 26px 30px 22px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--sheet);
+  box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.8);
+}
+
+.audio-title {
+  margin: 0 0 18px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.audio-group {
+  margin: 0 0 18px;
+  padding: 0;
+  border: none;
+}
+
+.audio-group legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.audio-group label {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 5px 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.audio-group input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.audio-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
 /* ── states ─────────────────────────────────────────────────────────── */
 
 .sheet-empty {

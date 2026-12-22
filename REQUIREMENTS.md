@@ -17,7 +17,7 @@ never need per-format handling.
 
 ## 2. Background
 
-Today a service called `pdf-parse` handles PDFs only, via Cohere Parse v5.0.
+Today a service called `pdf-parse` handles PDFs only, via Cohere Parse v5.1.
 Campus and Open WebUI already call it at `pdf-parse:8000` with
 `PUT /process`. This project generalises that service to more file types
 while keeping the same request/response contract, so existing consumers
@@ -28,18 +28,19 @@ keep working unchanged.
 ### In scope (v1)
 | Type | Extractor |
 |---|---|
-| PDF | Cohere Parse v5.0, per-page PyMuPDF fallback |
-| PPT (legacy) | Cohere Parse v5.0 |
-| JPEG | Cohere Parse v5.0 |
+| PDF | Cohere Parse v5.1, per-page PyMuPDF fallback |
+| PPT (legacy) | Cohere Parse v5.1 |
+| JPEG | Cohere Parse v5.1 |
 | HTML file | trafilatura (main-content extraction) |
 | DOCX | python-docx or mammoth |
 | PPTX | python-pptx |
 | TXT / MD / CSV | normalise / passthrough |
+| Audio (wav, mp3, flac, ogg, m4a, aac, opus, wma, aiff, ...) | Cohere Transcribe 2; ffmpeg converts anything the API does not take as-is |
 
 ### Out of scope (v1)
 - URL fetching / web crawling (explicitly excluded — no `{"url": ...}` input)
 - JS-rendered or bot-walled pages
-- Audio / video (handled separately by a whisper service)
+- Video (audio is covered by Cohere Transcribe; video frames and streams are not)
 - Image understanding beyond Parse (photos want OCR/VLM; deferred)
 - Local OCR stack (scanned PDFs are covered by Cohere Parse + PyMuPDF fallback)
 
@@ -102,7 +103,7 @@ keep working unchanged.
   attachment; filename="<name>.md"`, `Content-Type: text/markdown; charset=utf-8`
 
 ### GET /health
-`{"status":"ok","model":"parse-v5.0","max_pages":200,"concurrency":20}`
+`{"status":"ok","model":"parse-v5.1","max_pages":200,"concurrency":20}`
 
 ### Metadata rules
 - For non-paginated types (DOCX/PPTX/HTML/TXT), set `pages_total: 1` and a
@@ -145,7 +146,11 @@ keep working unchanged.
 | Var | Default | Meaning |
 |---|---|---|
 | CO_API_KEY | (required) | Cohere API key |
-| PARSE_MODEL | parse-v5.0 | Cohere Parse model |
+| PARSE_MODEL | parse-v5.1 | Cohere Parse model |
+| TRANSCRIBE_MODEL | cohere-transcribe-2.0 | Cohere Transcribe model |
+| TRANSCRIBE_LANGUAGE | auto | Language hint for transcription; `auto` detects |
+| TRANSCRIBE_CONCURRENCY | 4 | Concurrent transcription calls |
+| AUDIO_MAX_BYTES | 26214400 | Cohere request limit; larger audio is re-encoded down |
 | MAX_PAGES | 200 | PDF page cap |
 | PARSE_CONCURRENCY | 20 | Global concurrent Cohere calls |
 | PER_DOC_PARALLELISM | 8 | Concurrent pages within one doc |

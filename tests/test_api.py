@@ -24,6 +24,30 @@ class FakeParse:
         return None
 
 
+class FakeTranscribe:
+    def __init__(self) -> None:
+        self.calls = []
+
+    async def transcribe(self, audio, filename, transcript_mode="verbatim"):
+        self.calls.append((audio, filename, transcript_mode))
+        return {
+            "text": "hello there",
+            "duration": 1.0,
+            "language": "en",
+            "words": [
+                {"word": "hello", "start": 0.0, "end": 0.4},
+                {"word": "there", "start": 0.5, "end": 0.9},
+            ],
+        }
+
+    async def aclose(self) -> None:
+        return None
+
+
+def make_wav() -> bytes:
+    return b"RIFF" + (40).to_bytes(4, "little") + b"WAVE" + b"fmt " + b"\x00" * 24
+
+
 def make_pdf(pages: int = 2) -> bytes:
     doc = fitz.open()
     for _ in range(pages):
@@ -45,6 +69,7 @@ async def running(settings: Settings):
     app = create_app(settings)
     async with LifespanManager(app):
         app.state.parse_client = FakeParse()
+        app.state.transcribe_client = FakeTranscribe()
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             yield client
@@ -276,7 +301,7 @@ async def test_delete_cancels_a_job_that_is_still_running(tmp_path):
 async def test_health_reports_configuration(client):
     assert (await client.get("/health")).json() == {
         "status": "ok",
-        "model": "parse-v5.0",
+        "model": "parse-v5.1",
         "max_pages": 200,
         "concurrency": 20,
     }
@@ -346,3 +371,55 @@ def test_app_state_is_built_from_settings(tmp_path):
     assert app.state.settings.data_dir == tmp_path
     assert app.state.store.root == tmp_path / "jobs"
     assert ExtractedDoc("x", "text", [PageResult(1, "text", 1)])
+
+
+async def test_audio_upload_transcribes_in_the_chosen_format(client):
+    response = await client.post(
+        "/parse",
+        files={"file": ("clip.wav", make_wav(), "audio/wav")},
+        data={"format": "srt", "transcript_mode": "clean"},
+    )
+    assert response.status_code == 202
+    job_id = response.json()["job_id"]
+    job = await wait_for(client, job_id)
+    assert job["status"] == "done"
+    assert job["engine"] == "cohere-transcribe"
+    content = (await client.get(f"/api/jobs/{job_id}/content")).json()["content"]
+    assert content == "1\n00:00:00,000 --> 00:00:00,900\nhello there\n"
+
+
+async def test_audio_upload_defaults_to_plain_text(client):
+    response = await client.post(
+        "/parse", files={"file": ("clip.wav", make_wav(), "audio/wav")}
+    )
+    job_id = response.json()["job_id"]
+    assert (await wait_for(client, job_id))["status"] == "done"
+    content = (await client.get(f"/api/jobs/{job_id}/content")).json()["content"]
+    assert content == "hello there"
+
+
+async def test_audio_upload_rejects_an_unknown_format(client):
+    response = await client.post(
+        "/parse", files={"file": ("clip.wav", make_wav(), "audio/wav")}, data={"format": "pdf"}
+    )
+    assert response.status_code == 400
+    assert "format" in response.json()["detail"]
+
+
+async def test_audio_upload_rejects_an_unknown_transcript_mode(client):
+    response = await client.post(
+        "/parse",
+        files={"file": ("clip.wav", make_wav(), "audio/wav")},
+        data={"transcript_mode": "loud"},
+    )
+    assert response.status_code == 400
+
+
+async def test_put_process_transcribes_audio_as_plain_text(client):
+    response = await client.put(
+        "/process", content=make_wav(), headers={"X-Filename": "clip.wav"}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["page_content"] == "hello there"
+    assert body["metadata"]["engine"] == "cohere-transcribe"
