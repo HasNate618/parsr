@@ -437,6 +437,9 @@
   const AUDIO_EXTENSIONS = new Set([
     ".mp3", ".mpga", ".mpeg", ".mp2", ".wav", ".flac", ".ogg", ".oga", ".opus",
     ".m4a", ".m4b", ".aac", ".wma", ".aiff", ".aif",
+    /* Containers whose audio track ffmpeg extracts; the server sniffs the
+       same EBML/ftyp families, so the panel has to agree with it. */
+    ".webm", ".mkv", ".mp4", ".m4v", ".mov",
   ]);
 
   function isAudioFile(file) {

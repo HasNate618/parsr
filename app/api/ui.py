@@ -35,7 +35,7 @@ SHELL = """<!DOCTYPE html>
     <span class="drop-lead">Upload file</span>
   </button>
   <input id="file" type="file" hidden
-    accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.csv,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.mp3,.mpga,.mpeg,.mp2,.wav,.flac,.ogg,.oga,.opus,.m4a,.m4b,.aac,.wma,.aiff,.aif">
+    accept=".pdf,.docx,.pptx,.html,.htm,.txt,.md,.csv,.jpg,.jpeg,.png,.webp,.gif,.tif,.tiff,.bmp,.mp3,.mpga,.mpeg,.mp2,.wav,.flac,.ogg,.oga,.opus,.m4a,.m4b,.aac,.wma,.aiff,.aif,.webm,.mkv,.mp4,.m4v,.mov">
   <ol id="jobs" class="jobs"></ol>
   <p id="rail-empty" class="rail-empty">Nothing parsed yet.</p>
 </nav>
